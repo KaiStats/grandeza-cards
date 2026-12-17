@@ -13,3 +13,4 @@
 | 9 | `NEXT_PUBLIC_APP_URL` required for cacheable QR codes | Falling back to the Host header is only safe uncached (`no-store`) |
 | 10 | No greeting/voice/idle-video UI yet | No recorded or generated media exists; shipping hidden, untestable paths would be placeholder work |
 | 11 | Geist Sans + Geist Mono | One family, two cuts; ships with Next via `next/font`, no external requests |
+| 12 | Portrait renders as a film-graded photo; dots hand over to it | Feedback: "cinegraphic, not just holographic". The photo gets a soft matte, per-theme key/fill grade, vignette, rim light, slow push-in and light sweep, all on the existing 2D canvas (no new dependency). Dots build the figure, then fade to a per-theme `texture` level so the hologram identity stays |

@@ -9,6 +9,8 @@ import { useEffect, useImperativeHandle, useRef, useState, type Ref } from 'reac
 import { createHologram, type HologramEngine } from './engine';
 import type { Theme } from '@/config/themes';
 
+const look = (t: Theme) => ({ holo: t.colors.holo, ...t.hologram, grade: t.grade });
+
 export type StagePhase = 'loading' | 'activating' | 'projecting' | 'materializing' | 'idle' | 'static' | 'error';
 export type HologramHandle = { replay(): void; setLevel(v: number): void };
 
@@ -80,8 +82,7 @@ export function Hologram({ portrait, label, theme, introKey, bgTolerance, ref }:
     reduced.current = matchMedia('(prefers-reduced-motion: reduce)').matches;
     try {
       engine.current = createHologram(canvasRef.current!, {
-        holo: theme.colors.holo, mode: theme.hologram.mode, tint: theme.hologram.tint,
-        reducedMotion: reduced.current, bgTolerance,
+        ...look(theme), reducedMotion: reduced.current, bgTolerance,
       });
     } catch (err) {
       console.error('[hologram] renderer unavailable', err);
@@ -103,7 +104,7 @@ export function Hologram({ portrait, label, theme, introKey, bgTolerance, ref }:
   }, [portrait, introKey]);
 
   useEffect(() => {
-    engine.current?.setLook({ holo: theme.colors.holo, mode: theme.hologram.mode, tint: theme.hologram.tint });
+    engine.current?.setLook(look(theme));
   }, [theme]);
 
   return (

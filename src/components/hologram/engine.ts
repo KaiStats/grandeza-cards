@@ -1,8 +1,9 @@
 // Hologram Experience Engine — avatar + shader + particle layers on one 2D canvas.
 // Samples an <img>/<video> into a grid, drops the studio backdrop, and draws the
-// subject as light: halftone dots, Fresnel-style rim glow, chromatic edge split,
-// a rising scan band and dust in the projection cone. Ported and extended from
-// hologram-card/hologram.js. Pure helpers are exported for unit tests.
+// subject twice: as light (halftone dots, chromatic edge split, scan band, dust)
+// and as a film-graded photograph (soft matte, key/fill grade, vignette, rim glow,
+// slow push-in, light sweep). The dots build the figure, then hand over to the photo
+// and stay on as a faint projection texture. Pure helpers are exported for unit tests.
 
 import { hexToRgb } from '@/lib/contrast';
 import type { HoloMode } from '@/config/themes';
@@ -79,10 +80,47 @@ export const cellNoise = (i: number) => {
 // Bottom rows assemble first, the head last, with jitter so it reads as light, not a wipe.
 export const revealAt = (y: number, i: number) => (1 - y) * 0.78 + cellNoise(i) * 0.22;
 
+// 3×3 box blur of a cols×rows alpha field; two passes ≈ a soft Gaussian edge.
+export function featherMask(a: Float32Array, cols: number, rows: number): Float32Array {
+  const out = new Float32Array(a.length);
+  for (let y = 0; y < rows; y++) {
+    for (let x = 0; x < cols; x++) {
+      let sum = 0;
+      let n = 0;
+      for (let dy = -1; dy <= 1; dy++) {
+        const yy = y + dy;
+        if (yy < 0 || yy >= rows) continue;
+        for (let dx = -1; dx <= 1; dx++) {
+          const xx = x + dx;
+          if (xx < 0 || xx >= cols) continue;
+          sum += a[yy * cols + xx];
+          n++;
+        }
+      }
+      out[y * cols + x] = sum / n;
+    }
+  }
+  return out;
+}
+
 const clamp01 = (v: number) => (v < 0 ? 0 : v > 1 ? 1 : v);
 const easeOut = (v: number) => 1 - (1 - v) ** 3;
 
 export type EnginePhase = 'dark' | 'beam' | 'materialize' | 'live';
+export type Grade = { key: string; fill: string; strength: number; mono?: boolean };
+
+// Photo opacity over materialize progress: the dots carry the first half, the photo resolves through them.
+export const photoAlpha = (p: number) => smoothstep(0.55, 1, p);
+
+// Dot opacity once live: from full to the theme's texture level over HANDOFF_MS.
+export const dotMix = (sinceLive: number, texture: number) =>
+  texture + (1 - texture) * (1 - clamp01(sinceLive / HANDOFF_MS));
+
+const HANDOFF_MS = 800;
+const CUT_MAX = 720;        // graded photo resolution cap (px); drawn scaled, so resizes don't rebuild it
+const PUSH_MS = 24000;      // one slow push-in and pull-back
+const PUSH = 0.025;         // max zoom on the face
+const SWEEP_MS = 7000;      // light sweep cycle
 
 export type EngineOptions = {
   holo: string;
@@ -95,6 +133,8 @@ export type EngineOptions = {
   floor?: number;       // base plate line, fraction from the top
   bgTolerance?: number; // backdrop sensitivity
   dust?: number;
+  texture?: number;     // dot opacity left over the photo once live
+  grade?: Grade;
 };
 
 const STRIDE = 5; // x, y, brightness, rim, revealAt
@@ -108,7 +148,12 @@ export function createHologram(canvas: HTMLCanvasElement, initial: EngineOptions
 
   // Drop undefined keys so an omitted prop can't erase a default.
   const given = Object.fromEntries(Object.entries(initial).filter(([, v]) => v !== undefined));
-  let opts = { density: 150, dotSize: 1.35, height: 0.74, floor: 0.885, bgTolerance: 34, dust: 46, ...given } as Required<EngineOptions>;
+  let opts = { density: 150, dotSize: 1.35, height: 0.74, floor: 0.885, bgTolerance: 34, dust: 46, texture: 0.2, ...given } as EngineOptions & Required<Omit<EngineOptions, 'grade'>>;
+  const cut = document.createElement('canvas');   // graded, matted photograph
+  const glow = document.createElement('canvas');  // blurred rim light
+  const matte = document.createElement('canvas'); // grid-resolution alpha, upscaled smooth
+  let hasCut = false;
+  let liveAt = -Infinity;
   let source: HTMLImageElement | HTMLVideoElement | null = null;
   let groups: [string, Float32Array][] = [];
   let rims = new Float32Array(0);
@@ -189,6 +234,85 @@ export function createHologram(canvas: HTMLCanvasElement, initial: EngineOptions
     }
     groups = [...next].map(([k, v]) => [k, Float32Array.from(v)]);
     rims = Float32Array.from(rimPts);
+    hasCut = grade(el, w, h, fg, rim, cols, rows);
+  }
+
+  // Film-grade the source and cut it out with a soft matte; prepare the rim light.
+  function grade(el: CanvasImageSource, w: number, h: number, fg: Uint8Array, rim: Uint8Array, cols: number, rows: number) {
+    const mctx = matte.getContext('2d');
+    const cctx = cut.getContext('2d');
+    const gctx = glow.getContext('2d');
+    if (!mctx || !cctx || !gctx) return false;
+
+    matte.width = cols;
+    matte.height = rows;
+    const a = new Float32Array(cols * rows);
+    for (let y = 0; y < rows; y++) {
+      for (let x = 0; x < cols; x++) {
+        const i = y * cols + x;
+        const py = (y + 0.5) / rows;
+        const fade = py > 0.84 ? (1 - py) / 0.16 : 1; // dissolve into the projection, like the dots
+        a[i] = fg[i] * (rim[i] ? 0.6 : 1) * bustFalloff((x + 0.5) / cols, py) * fade;
+      }
+    }
+    const soft = featherMask(featherMask(a, cols, rows), cols, rows); // grid steps → feathered edge
+    const m = mctx.createImageData(cols, rows);
+    for (let i = 0; i < soft.length; i++) m.data[i * 4 + 3] = soft[i] * 255;
+    mctx.putImageData(m, 0, 0);
+
+    const k = Math.min(1, CUT_MAX / w);
+    const W = (cut.width = glow.width = Math.round(w * k));
+    const H = (cut.height = glow.height = Math.round(h * k));
+    const g = opts.grade;
+    cctx.globalCompositeOperation = 'source-over';
+    cctx.globalAlpha = 1;
+    cctx.drawImage(el, 0, 0, W, H);
+    if (g) {
+      cctx.globalCompositeOperation = 'overlay'; // contrast: the photo over itself
+      cctx.globalAlpha = 0.35;
+      cctx.drawImage(el, 0, 0, W, H);
+      cctx.globalAlpha = 1;
+      if (g.mono) { cctx.globalCompositeOperation = 'saturation'; cctx.fillStyle = '#808080'; cctx.fillRect(0, 0, W, H); }
+      const light = cctx.createLinearGradient(0, 0, W, H * 0.35); // key from upper left, fill from the right
+      light.addColorStop(0, g.key);
+      light.addColorStop(1, g.fill);
+      cctx.globalCompositeOperation = 'soft-light';
+      cctx.globalAlpha = g.strength;
+      cctx.fillStyle = light;
+      cctx.fillRect(0, 0, W, H);
+      const vig = cctx.createRadialGradient(W * 0.5, H * 0.34, 0, W * 0.5, H * 0.34, Math.max(W, H) * 0.78);
+      vig.addColorStop(0.35, '#ffffff');
+      vig.addColorStop(1, '#4a4a4a');
+      cctx.globalCompositeOperation = 'multiply';
+      cctx.globalAlpha = 1;
+      cctx.fillStyle = vig;
+      cctx.fillRect(0, 0, W, H);
+    }
+    cctx.globalCompositeOperation = 'destination-in';
+    cctx.imageSmoothingEnabled = true;
+    cctx.imageSmoothingQuality = 'high';
+    cctx.drawImage(matte, 0, 0, W, H);
+    cctx.globalCompositeOperation = 'source-over';
+
+    // Rim light: only the blurred shadow of the edge cells lands on the canvas (shapes drawn off-canvas),
+    // then the matte keeps it to a halo just inside the silhouette.
+    gctx.clearRect(0, 0, W, H);
+    const off = W * 4;
+    gctx.shadowColor = opts.holo;
+    gctx.shadowBlur = W * 0.02;
+    gctx.shadowOffsetX = off;
+    gctx.fillStyle = '#000';
+    const cw = W / cols;
+    const ch = H / rows;
+    for (let i = 0; i < rims.length; i += 2) {
+      gctx.fillRect(rims[i] * W - cw - off, rims[i + 1] * H - ch, cw * 2, ch * 2);
+    }
+    gctx.shadowBlur = 0;
+    gctx.shadowOffsetX = 0;
+    gctx.globalCompositeOperation = 'destination-in';
+    gctx.drawImage(matte, 0, 0, W, H);
+    gctx.globalCompositeOperation = 'source-over';
+    return true;
   }
 
   function progress(t: number) {
@@ -222,9 +346,41 @@ export function createHologram(canvas: HTMLCanvasElement, initial: EngineOptions
     const sweep = still ? -1 : 1.15 - ((t / 4600) % 1.5);
     const flicker = still || Math.random() > 0.01 ? 1 : 0.86;
     const boost = 1 + level * 0.8;
+    const pa = hasCut ? photoAlpha(p) : 0;
+    const mix = phase === 'live' ? dotMix(still ? Infinity : t - liveAt, opts.texture) : 1;
+    const zoom = still ? 1 : 1 + PUSH * 0.5 * (1 - Math.cos((t / PUSH_MS) * Math.PI * 2));
+
+    ctx!.save();
+    if (zoom !== 1) { // push in on the face, not the floor
+      const ax = W / 2;
+      const ay = y0 + fh * 0.28;
+      ctx!.translate(ax, ay);
+      ctx!.scale(zoom, zoom);
+      ctx!.translate(-ax, -ay);
+    }
+
+    if (pa > 0) {
+      const ph = fh * (1 + breathe);
+      ctx!.globalCompositeOperation = 'source-over';
+      ctx!.globalAlpha = pa;
+      ctx!.drawImage(cut, x0, y0, fw, ph);
+      if (!still) { // light sweep, masked to the photo by source-atop
+        const u = ((t % SWEEP_MS) / SWEEP_MS) * 2.4 - 0.7;
+        const band = ctx!.createLinearGradient(x0 + fw * (u - 0.25), y0, x0 + fw * (u + 0.25), y0 + ph * 0.5);
+        band.addColorStop(0, 'rgba(255,255,255,0)');
+        band.addColorStop(0.5, 'rgba(255,255,255,0.16)');
+        band.addColorStop(1, 'rgba(255,255,255,0)');
+        ctx!.globalCompositeOperation = 'source-atop';
+        ctx!.fillStyle = band;
+        ctx!.fillRect(x0, y0, fw, ph);
+      }
+      ctx!.globalCompositeOperation = 'lighter';
+      ctx!.globalAlpha = pa * (still ? 0.5 : 0.42 + 0.1 * Math.sin(t * 0.0013)) * boost;
+      ctx!.drawImage(glow, x0, y0, fw, ph);
+    }
 
     ctx!.globalCompositeOperation = 'lighter';
-    if (p > 0) {
+    if (p > 0 && mix > 0.01) {
       for (const [style, pts] of groups) {
         ctx!.fillStyle = style;
         for (let i = 0; i < pts.length; i += STRIDE) {
@@ -241,7 +397,7 @@ export function createHologram(canvas: HTMLCanvasElement, initial: EngineOptions
           if (local < 1) a += (1 - e) * 0.7; // dots arrive hot, then settle
           const ty = y0 + py * fh * (1 + breathe);
           const y = floorY + (ty - floorY) * e;
-          ctx!.globalAlpha = Math.min(1, (0.28 * Math.min(1, b * 3) + a * 0.72) * boost * flicker);
+          ctx!.globalAlpha = Math.min(1, (0.28 * Math.min(1, b * 3) + a * 0.72) * boost * flicker * mix);
           const ds = s * (0.35 + 1.05 * b) * (0.55 + 0.45 * e);
           ctx!.fillRect(x0 + px * fw - ds / 2, y - ds / 2, ds, ds);
         }
@@ -250,7 +406,7 @@ export function createHologram(canvas: HTMLCanvasElement, initial: EngineOptions
       // Chromatic edge split: two faint offset copies of the rim, the way real projection fringes.
       if (!still && p > 0.7) {
         const off = 0.9 * dpr;
-        const ca = 0.16 * clamp01((p - 0.7) / 0.3) * flicker;
+        const ca = 0.16 * clamp01((p - 0.7) / 0.3) * flicker * Math.max(mix, 0.6);
         for (const [color, dx] of [['#ff5a82', -off], [opts.holo, off]] as const) {
           ctx!.fillStyle = color;
           ctx!.globalAlpha = ca;
@@ -262,6 +418,8 @@ export function createHologram(canvas: HTMLCanvasElement, initial: EngineOptions
         }
       }
     }
+
+    ctx!.restore();
 
     // Dust rising through the projection cone.
     if (phase !== 'dark') {
@@ -305,12 +463,14 @@ export function createHologram(canvas: HTMLCanvasElement, initial: EngineOptions
       if (!('videoWidth' in el)) sample(el);
       wake();
     },
-    setLook(look: Pick<EngineOptions, 'holo' | 'mode' | 'tint'>) {
+    setLook(look: Pick<EngineOptions, 'holo' | 'mode' | 'tint' | 'texture' | 'grade'>) {
       opts = { ...opts, ...look };
       if (source && !('videoWidth' in source)) sample(source);
       wake();
     },
     setPhase(next: EnginePhase, durationMs = 1000) {
+      // Live straight from materialize hands over to the photo; any other way in (skip, replay off) starts handed over.
+      if (next === 'live') liveAt = phase === 'materialize' ? performance.now() : -Infinity;
       phase = next;
       if (next === 'materialize') { matStart = performance.now(); matDur = durationMs; }
       wake();

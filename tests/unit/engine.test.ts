@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { bustFalloff, dotColor, figureMask, rimMask, revealAt } from '@/components/hologram/engine';
+import { bustFalloff, dotColor, dotMix, featherMask, figureMask, photoAlpha, rimMask, revealAt } from '@/components/hologram/engine';
 
 const rgb = (s: string) => s.match(/\d+/g)!.map(Number);
 
@@ -57,4 +57,26 @@ test('bust falloff keeps the face, fades the cropped shoulders', () => {
   expect(bustFalloff(0.5, 0.3)).toBe(1);
   expect(bustFalloff(0.02, 0.95)).toBe(0);
   expect(bustFalloff(0.2, 0.85)).toBeLessThan(0.5);
+});
+
+test('photo resolves only in the second half of materialize', () => {
+  expect(photoAlpha(0)).toBe(0);
+  expect(photoAlpha(0.5)).toBe(0);
+  expect(photoAlpha(0.8)).toBeGreaterThan(0);
+  expect(photoAlpha(1)).toBe(1);
+});
+
+test('dots hand over to the photo and settle at the theme texture', () => {
+  expect(dotMix(0, 0.14)).toBe(1);
+  expect(dotMix(400, 0.14)).toBeCloseTo(0.57, 2);
+  expect(dotMix(10_000, 0.14)).toBeCloseTo(0.14);
+  expect(dotMix(Infinity, 0.3)).toBeCloseTo(0.3);
+});
+
+test('feather softens a hard mask edge without moving its interior', () => {
+  const a = new Float32Array([0, 0, 1, 1, 1, 0, 0, 1, 1, 1, 0, 0, 1, 1, 1]);
+  const f = featherMask(a, 5, 3);
+  expect(f[4]).toBe(1);
+  expect(f[1]).toBeGreaterThan(0);
+  expect(f[2]).toBeLessThan(1);
 });

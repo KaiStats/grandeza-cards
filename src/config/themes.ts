@@ -19,9 +19,12 @@ export type Theme = {
     rim: string;     // base plate edge light
   };
   hologram: {
-    mode: HoloMode; // 'color' keeps the subject's real colours, 'mono' renders one projector colour
+    mode: HoloMode; // dot layer: 'color' keeps the subject's real colours, 'mono' one projector colour
     tint: number;   // 0–0.5: how much projector colour bleeds into 'color' mode
+    texture: number; // 0–1: how much of the dot projection stays over the photo once it has resolved
   };
+  // Film grade for the photographic layer: warm key light from the left, cool fill from the right.
+  grade: { key: string; fill: string; strength: number; mono?: boolean };
   grain: number;    // 0–1 film grain strength
 };
 
@@ -37,7 +40,8 @@ export const THEMES: Record<ThemeId, Theme> = {
       bg: '#08090B', surface: '#111318', line: '#1F2229', text: '#E7E9ED', muted: '#969BA5',
       accent: '#C9A96E', onAccent: '#0B0A08', holo: '#65D9F3', rim: '#C9A96E',
     },
-    hologram: { mode: 'color', tint: 0.16 },
+    hologram: { mode: 'color', tint: 0.16, texture: 0.14 },
+    grade: { key: '#F2C98A', fill: '#1E5F73', strength: 0.55 },
     grain: 0.05,
   },
   quantum: {
@@ -48,7 +52,8 @@ export const THEMES: Record<ThemeId, Theme> = {
       bg: '#050A14', surface: '#0B1322', line: '#172338', text: '#E6F1FA', muted: '#8EA3B8',
       accent: '#65D9F3', onAccent: '#03121A', holo: '#65D9F3', rim: '#65D9F3',
     },
-    hologram: { mode: 'mono', tint: 0 },
+    hologram: { mode: 'mono', tint: 0, texture: 0.34 },
+    grade: { key: '#A8ECFA', fill: '#0B2A55', strength: 0.6 },
     grain: 0.03,
   },
   platinum: {
@@ -59,7 +64,8 @@ export const THEMES: Record<ThemeId, Theme> = {
       bg: '#0F1012', surface: '#17181B', line: '#26282D', text: '#F2F3F5', muted: '#A3A7AF',
       accent: '#E7E9ED', onAccent: '#0F1012', holo: '#DCE3EC', rim: '#C4C9D1',
     },
-    hologram: { mode: 'color', tint: 0.38 },
+    hologram: { mode: 'color', tint: 0.38, texture: 0.1 },
+    grade: { key: '#FFFFFF', fill: '#5B6675', strength: 0.45 },
     grain: 0.04,
   },
   noir: {
@@ -70,7 +76,8 @@ export const THEMES: Record<ThemeId, Theme> = {
       bg: '#050505', surface: '#0E0E0E', line: '#1F1F1F', text: '#F0F0F0', muted: '#9A9A9A',
       accent: '#F0F0F0', onAccent: '#050505', holo: '#F4F4F4', rim: '#FFFFFF',
     },
-    hologram: { mode: 'mono', tint: 0 },
+    hologram: { mode: 'mono', tint: 0, texture: 0.08 },
+    grade: { key: '#FFFFFF', fill: '#000000', strength: 0.6, mono: true },
     grain: 0.12,
   },
   emerald: {
@@ -81,7 +88,8 @@ export const THEMES: Record<ThemeId, Theme> = {
       bg: '#04100C', surface: '#0A1914', line: '#16291F', text: '#E4F2EC', muted: '#8FA89C',
       accent: '#4FC79A', onAccent: '#03140D', holo: '#72E6BE', rim: '#4FC79A',
     },
-    hologram: { mode: 'color', tint: 0.3 },
+    hologram: { mode: 'color', tint: 0.3, texture: 0.14 },
+    grade: { key: '#F0E2C0', fill: '#0F5A44', strength: 0.5 },
     grain: 0.04,
   },
   industrial: {
@@ -92,7 +100,8 @@ export const THEMES: Record<ThemeId, Theme> = {
       bg: '#0C0D0F', surface: '#141619', line: '#24272C', text: '#ECEDEF', muted: '#9A9EA6',
       accent: '#E39B2D', onAccent: '#140C02', holo: '#A9C7DA', rim: '#E39B2D',
     },
-    hologram: { mode: 'color', tint: 0.3 },
+    hologram: { mode: 'color', tint: 0.3, texture: 0.14 },
+    grade: { key: '#F2B25C', fill: '#2B3A48', strength: 0.55 },
     grain: 0.07,
   },
 };
