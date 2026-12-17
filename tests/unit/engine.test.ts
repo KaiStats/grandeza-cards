@@ -1,0 +1,60 @@
+import { describe, expect, test } from 'vitest';
+import { bustFalloff, dotColor, figureMask, rimMask, revealAt } from '@/components/hologram/engine';
+
+const rgb = (s: string) => s.match(/\d+/g)!.map(Number);
+
+describe('dotColor', () => {
+  test('keeps hue and lifts dark colours so they glow', () => {
+    const [r, g, b] = rgb(dotColor(20, 25, 60, [0, 0, 0], 0));
+    expect(b > r && b > g).toBe(true);
+    expect(b).toBeGreaterThanOrEqual(170);
+  });
+  test('tint blends toward projector colour and stays quantized in range', () => {
+    const pure = rgb(dotColor(200, 40, 40, [94, 255, 196], 0));
+    const tinted = rgb(dotColor(200, 40, 40, [94, 255, 196], 0.4));
+    expect(tinted[1]).toBeGreaterThan(pure[1]);
+    for (const v of [...pure, ...tinted]) expect(v >= 0 && v <= 255 && v % 17 === 0).toBe(true);
+  });
+});
+
+// 6x5 grey backdrop with a dark 2x3 subject standing on the bottom edge.
+function scene() {
+  const cols = 6, rows = 5, d = new Uint8ClampedArray(cols * rows * 4);
+  for (let i = 0; i < cols * rows; i++) {
+    const x = i % cols, y = Math.floor(i / cols);
+    const subject = x >= 2 && x <= 3 && y >= 2;
+    d.set(subject ? [20, 20, 60, 255] : [200, 200, 200, 255], i * 4);
+  }
+  return { d, cols, rows };
+}
+
+describe('figureMask / rimMask', () => {
+  test('separates subject from studio backdrop', () => {
+    const { d, cols, rows } = scene();
+    const fg = figureMask(d, cols, rows, 34);
+    expect([...fg].reduce((a, b) => a + b, 0)).toBe(6);
+    expect(fg[0]).toBe(0);
+    expect(fg[4 * cols + 2]).toBe(1);
+  });
+  test('rim marks subject cells beside backdrop, not along the photo crop', () => {
+    const cols = 3, rows = 2;
+    const fg = Uint8Array.from([0, 1, 1, 1, 1, 1]);
+    const rim = rimMask(fg, cols, rows);
+    expect([...rim]).toEqual([0, 1, 0, 1, 0, 0]);
+  });
+});
+
+test('materialize order: feet before head, always inside [0,1]', () => {
+  expect(revealAt(0.95, 10)).toBeLessThan(revealAt(0.05, 10));
+  for (let i = 0; i < 200; i++) {
+    const v = revealAt(i / 200, i);
+    expect(v).toBeGreaterThanOrEqual(0);
+    expect(v).toBeLessThanOrEqual(1);
+  }
+});
+
+test('bust falloff keeps the face, fades the cropped shoulders', () => {
+  expect(bustFalloff(0.5, 0.3)).toBe(1);
+  expect(bustFalloff(0.02, 0.95)).toBe(0);
+  expect(bustFalloff(0.2, 0.85)).toBeLessThan(0.5);
+});
