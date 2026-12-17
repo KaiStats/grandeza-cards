@@ -47,7 +47,7 @@ export const PROFILES: Profile[] = [
       en: 'I make the AI that talks to your customers safe, disclosed and defensible — built for service businesses.',
       es: 'Hago que la IA que habla con tus clientes sea segura, transparente y defendible — diseñada para negocios de servicios.',
     },
-    contact: { phone: '+17028440938', email: 'kai@grandeza.io', website: 'https://grandeza.io' }, // bookings go through Maya, no booking link
+    contact: { phone: '+17028440938', email: 'kai@grandeza.io', website: 'https://grandeza.io', bookingUrl: 'https://grandeza.io' }, // Maya takes bookings on the site
     socials: [],
     services: [
       {
