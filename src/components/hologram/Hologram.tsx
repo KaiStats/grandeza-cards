@@ -146,6 +146,10 @@ export function Hologram({ portrait, label, theme, introKey, bgTolerance, ref }:
       </svg>
       <canvas ref={canvasRef} className="holo-canvas" role="img" aria-label={label} />
       <div className="holo-scan" aria-hidden="true" />
+      <noscript>
+        {/* eslint-disable-next-line @next/next/no-img-element -- no-JS visitors still see the portrait */}
+        <img className="holo-fallback" src={portrait} alt={label} />
+      </noscript>
       {phase === 'error' && (
         // eslint-disable-next-line @next/next/no-img-element -- static fallback must not depend on the image optimizer
         <img className="holo-fallback" src={portrait} alt={label} />

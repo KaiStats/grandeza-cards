@@ -14,3 +14,4 @@
 | 10 | No greeting/voice/idle-video UI yet | No recorded or generated media exists; shipping hidden, untestable paths would be placeholder work |
 | 11 | Geist Sans + Geist Mono | One family, two cuts; ships with Next via `next/font`, no external requests |
 | 12 | Portrait renders as a film-graded photo; dots hand over to it | Feedback: "cinegraphic, not just holographic". The photo gets a soft matte, per-theme key/fill grade, vignette, rim light, slow push-in and light sweep, all on the existing 2D canvas (no new dependency). Dots build the figure, then fade to a per-theme `texture` level so the hologram identity stays |
+| 13 | Unknown `/p/<slug>` gets its 404 from Proxy | With Cache Components the page's `notFound()` runs after a `200` shell is sent (Next docs: loading → Status codes). Proxy checks the slug first and rewrites to the not-found page with status 404 |

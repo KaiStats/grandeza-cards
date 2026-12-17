@@ -145,7 +145,7 @@ body { font-family: var(--font-sans), ui-sans-serif, system-ui, sans-serif; -web
   translate: -50% 0;
   object-fit: contain;
   border-radius: 6px;
-  mask-image: linear-gradient(to bottom, #000 72%, transparent);
+  mask-image: radial-gradient(closest-side at 50% 42%, #000 62%, transparent); /* feather the studio backdrop into the stage */
   opacity: 0.92;
 }
 
@@ -318,6 +318,12 @@ body { font-family: var(--font-sans), ui-sans-serif, system-ui, sans-serif; -web
   .hero { position: sticky; top: 0; height: 100svh; }
   .holo-plate { width: min(62%, 460px); }
   .content { margin: 0; max-width: none; padding: 22svh 0 48px; }
+}
+
+/* No JavaScript: the stage never leaves "loading", so light the plate for the <noscript> portrait. */
+@media (scripting: none) {
+  .plate-ring { stroke-dashoffset: 0; }
+  .plate-emit { opacity: 1; }
 }
 
 @media (prefers-reduced-motion: reduce) {

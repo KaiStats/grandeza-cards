@@ -9,11 +9,15 @@ Each phase ships only when its acceptance criteria pass. Prices, names and timel
 - vCard `/p/[slug]/vcard` (server-side, embeds photo) · share QR `/p/[slug]/qr`
 - NFC: permanent `/n/[token]` → internal redirect only; printable `/n/[token]/qr`; revocation (410)
 - EN/ES interface + profile copy
+- Cinematic portrait: film-graded photo resolves through the dot projection (per-theme grade + texture)
+- Real `404` for unknown cards (checked in `src/proxy.ts` before streaming) · branded not-found, error and global-error screens
+- No-JS: portrait + lit plate via `<noscript>` / `@media (scripting: none)`; reduced motion = single still frame (unit-tested)
+- Contact: phone, email, website; Book opens grandeza.io (Maya takes bookings)
 
-**Open for Phase 1 sign-off (needs Kai):** phone / email / website / booking link for the card; review the Spanish copy; real-device test on iPhone + Android.
+**Open for Phase 1 sign-off (needs Kai):** review the Spanish copy; real-device test on iPhone + Android; production URL for `NEXT_PUBLIC_APP_URL`.
 
 ## Phase 2 — SaaS infrastructure
-Supabase (orgs, memberships, digital_profiles, physical_cards, RLS on every table) replacing `src/config/*` behind the same `getProfile` / `resolveCard` calls · Supabase Auth · dashboard · Hologram Studio v1 (upload, theme pick, publish) · Stripe subscriptions + server-side entitlements · Sentry · nonce-based CSP once pages render per request · real 404 status for unknown slugs.
+Supabase (orgs, memberships, digital_profiles, physical_cards, RLS on every table) replacing `src/config/*` behind the same `getProfile` / `resolveCard` calls · Supabase Auth · dashboard · Hologram Studio v1 (upload, theme pick, publish) · Stripe subscriptions + server-side entitlements · Sentry · error reporting from the error screens · nonce-based CSP once pages render per request.
 
 ## Phase 3 — AI concierge
 Claude via server-side provider adapter · tenant-isolated knowledge (Postgres FTS first, pgvector when justified) · typed tools from the spec · consent-gated lead capture · disclosure on every conversation · contact features keep working when AI is down.
