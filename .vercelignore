@@ -1,0 +1,9 @@
+# The Vercel CLI ignores .gitignore: keep local tooling, secrets and build output out of uploads.
+.claude
+.claude-flow
+.omc
+.env*
+!.env.example
+.next
+node_modules
+tsconfig.tsbuildinfo
