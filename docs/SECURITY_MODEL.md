@@ -1,0 +1,36 @@
+# Security model
+
+## Principles
+1. **Postgres decides access.** Every table has RLS. The app never filters by tenant as its only guard.
+2. **Tenant integrity is a constraint, not a convention.** Composite foreign keys stop a row from referencing another tenant's row; `organization_id` cannot be changed after insert.
+3. **Public surface is minimal.** Anonymous visitors read published profiles and resolve one card token at a time. They cannot list cards, see drafts, or write anything.
+4. **History can't be rewritten.** Audit rows come from triggers; consent can only be revoked.
+5. **Secrets stay on the server.** Only `NEXT_PUBLIC_APP_URL`, the Supabase URL and the anon/publishable key may be public. The service-role key, Stripe secret, Anthropic and ElevenLabs keys are server-only.
+
+## Role matrix (organization scope)
+
+| | read profiles | edit profiles | issue / revoke cards | manage team | consent | audit log |
+|---|---|---|---|---|---|---|
+| owner | ✓ | ✓ | ✓ | ✓ (incl. owners) | ✓ | ✓ |
+| admin | ✓ | ✓ | ✓ | ✓ (not owners) | ✓ | ✓ |
+| designer | ✓ | ✓ | – | – | – | – |
+| sales / employee / analyst / billing | ✓ | – | – | – | – | – |
+| anonymous | one published profile by slug | – | resolve one token | – | – | – |
+
+Billing rights arrive with the Stripe migration.
+
+## Tested (`npm test` → `tests/db/tenancy.test.ts`, 28 tests)
+Cross-tenant read / update / delete / insert, self-joining another org, card → foreign profile, moving rows or memberships between orgs/people, TRUNCATE, anon writes, bulk reads of profiles and cards, internal helpers, anonymous-sign-in squatting, reserved slugs, role limits for designer and analyst, last-owner protection, forged dates, lost-card revival, permanent tokens, consent backdating and rewriting, audit attribution and forgery, client org deletion, evidence surviving server-side deletion.
+
+Mutation checks (each must make tests fail, and does): RLS off on profiles → 5 fail; TRUNCATE revoke removed → 4 fail; consent stamp removed → 1 fails.
+
+## Independent review (2026-12-18)
+A separate security-reviewer pass found 0 critical, 1 high (anon bulk read of published profiles), 4 medium (TRUNCATE grant, consent backdating, lost-card revival via token swap, evidence lost on org cascade) and 9 low. All high and medium findings and the lows L1, L2, L3, L4, L5, L6, L7, L8 and L9 (search_path) are fixed and covered by tests. Still to do: invitations that the invitee accepts (instead of admins adding anyone directly), an initplan-friendly `my_org_ids()` helper once tables grow, and validating `content` URLs when the app reads profiles from the database.
+
+## Existing app controls
+- `/n/[token]` redirects only to an internal `/p/<slug>`; unknown tokens 404, revoked 410.
+- Unknown `/p/<slug>` returns a real 404 from `src/proxy.ts`.
+- CSP + security headers in `next.config.ts` (nonce CSP planned once pages render per request).
+
+## Open before any public launch
+Sentry on every error path · rate limiting and bot protection on contact exchange and concierge · Stripe webhook signature + idempotency · storage policies by org path · a separate Supabase project (the existing one holds another product's data).
