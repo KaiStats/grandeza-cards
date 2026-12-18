@@ -1,12 +1,14 @@
 'use client'; // Error boundaries must be Client Components
 
+import * as Sentry from '@sentry/nextjs';
 import { useEffect } from 'react';
 
 // Catches render errors in any page under the root layout. Contact links never depend on this
 // page: the card's Save Contact and links are plain HTML that stays usable if scripts fail.
 export default function ErrorPage({ error, retry }: { error: unknown; retry: () => void }) {
   useEffect(() => {
-    console.error('[page] render failed', error); // shortcut: console only until Sentry lands in Phase 2
+    console.error('[page] render failed', error);
+    Sentry.captureException(error);
   }, [error]);
 
   return (

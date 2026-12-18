@@ -20,7 +20,7 @@ Checked live on 2026-12-18 through the MCP connectors in Claude Code. "Verified"
 | **Notion** | Connected (Grandeza HQ) | Decision log mirror, not product data | — | — |
 
 ## Needs sign-in before use (`/mcp`)
-GitHub (plugin), Calendly, Canva, Slack, Linear, Sentry is **not** connected as an MCP. Sentry is a hard pre-launch gate (CLAUDE.md), so a Sentry project + DSN is needed before the first public URL.
+GitHub (plugin), Calendly, Canva, Slack, Linear, Sentry is **not** connected as an MCP. Sentry is a hard pre-launch gate (CLAUDE.md), so a Sentry project + DSN is needed before the first public URL. The SDK is wired into the app (`@sentry/nextjs` 11.28) and stays off until `NEXT_PUBLIC_SENTRY_DSN` is set. Sentry project `grandeza-llc/grandeza-cards` exists (created 2026-12-18); its DSN is in `.env.local` and was verified end to end (a browser error reached Sentry through the tunnel). At deploy: add `NEXT_PUBLIC_SENTRY_DSN` to Vercel, plus `SENTRY_AUTH_TOKEN` (build-only) for readable stack traces, and turn on spike protection, since anyone can post envelopes to the tunnel for our DSN.
 
 ## Not connected / failed
 `claude-flow` (timed out), Obsidian, Stitch. None are needed.

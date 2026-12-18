@@ -1,3 +1,4 @@
+import * as Sentry from '@sentry/nextjs';
 import { NextResponse, type NextRequest } from 'next/server';
 import { getProfile } from '@/config/profiles';
 import { isSlug, parseProfile } from '@/lib/profile-schema';
@@ -31,6 +32,7 @@ async function exists(slug: string): Promise<boolean> {
     return ok;
   } catch (err) {
     console.error('[proxy] profile lookup failed; letting the page decide', err);
+    Sentry.captureException(err);
     return true; // the page does its own lookup and shows the error screen
   }
 }

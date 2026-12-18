@@ -1,5 +1,6 @@
 // Profile content written by tenants is untrusted. Everything the card renders as a link, a vCard
 // line or a file path passes through here; anything that doesn't fit is rejected, never repaired.
+import * as Sentry from '@sentry/nextjs';
 import type { Localized, Profile } from '@/config/profiles';
 import { isThemeId } from '@/config/themes';
 
@@ -112,6 +113,7 @@ export function parseProfile(row: unknown): Profile | null {
   } catch (err) {
     if (!(err instanceof Invalid)) throw err;
     console.error(`[profile] rejected stored profile: invalid ${err.message}`);
+    Sentry.captureMessage(`Rejected stored profile: invalid ${err.message}`, 'warning'); // tampering or a Studio bug
     return null;
   }
 }

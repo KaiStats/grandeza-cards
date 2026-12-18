@@ -58,4 +58,4 @@ The probe rows were deleted afterwards. A second security-reviewer pass found 0 
 - CSP + security headers in `next.config.ts` (nonce CSP planned once pages render per request).
 
 ## Open before any public launch
-Sentry on every error path · rate limiting and bot protection on contact exchange and concierge · Stripe webhook signature + idempotency · storage policies by org path.
+Sentry DSN (the SDK is wired in: render, request, proxy and rejected-profile errors are reported, with no IP, cookies, bodies or replay sent; browser events go through the SDK's tunnel on our own origin, which forwards only our DSN) · rate limiting and bot protection on contact exchange and concierge · Stripe webhook signature + idempotency · storage policies by org path.
