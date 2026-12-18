@@ -1,0 +1,122 @@
+// Profile content written by tenants is untrusted. Everything the card renders as a link, a vCard
+// line or a file path passes through here; anything that doesn't fit is rejected, never repaired.
+import type { Localized, Profile } from '@/config/profiles';
+import { isThemeId } from '@/config/themes';
+
+type Row = { slug: string; theme: string; content: Record<string, unknown> };
+
+const SLUG = /^[a-z0-9](?:[a-z0-9-]{0,46}[a-z0-9])?$/; // same rule as the database domain
+const PHONE = /^\+[1-9]\d{6,14}$/; // E.164
+const EMAIL = /^[^\s@?&;,<>"'()\\/:]+@[a-z0-9-]+(?:\.[a-z0-9-]+)*\.[a-z]{2,}$/i;
+// C0/C1 controls, line/paragraph separators, and bidi marks/overrides (they can disguise a name).
+const CONTROL = /[\u0000-\u001f\u007f-\u009f\u200e\u200f\u2028-\u202e\u2066-\u2069]/;
+const MEDIA = (ext: string) => new RegExp(`^/media/[a-z0-9-]+/[a-z0-9_-]+\\.(?:${ext})$`);
+const PORTRAIT = MEDIA('jpg|jpeg|png|webp');
+const VCARD_PHOTO = MEDIA('jpg|jpeg');
+const VIDEO = MEDIA('mp4');
+const SOCIALS = ['linkedin', 'x', 'instagram'] as const;
+
+export const isSlug = (s: string) => SLUG.test(s);
+
+class Invalid extends Error {}
+const fail = (what: string): never => { throw new Invalid(what); };
+const obj = (v: unknown, what: string) =>
+  v && typeof v === 'object' && !Array.isArray(v) ? (v as Record<string, unknown>) : fail(what);
+
+function text(v: unknown, max: number, what: string): string {
+  if (typeof v !== 'string' || !v.trim() || v.length > max || CONTROL.test(v)) fail(what);
+  return v as string;
+}
+const optional = <T>(v: unknown, read: (v: unknown) => T) => (v === undefined || v === null || v === '' ? undefined : read(v));
+
+function localized(v: unknown, max: number, what: string): Localized {
+  const o = obj(v, what);
+  const en = text(o.en, max, what);
+  return { en, es: optional(o.es, (s) => text(s, max, what)) ?? en };
+}
+
+function httpsUrl(v: unknown, what: string): string {
+  const s = text(v, 2048, what);
+  if (!s.startsWith('https://')) fail(what);
+  const u = URL.canParse(s) ? new URL(s) : fail(what);
+  if (u.username || u.password || !u.hostname.includes('.')) fail(what);
+  return s;
+}
+
+const match = (re: RegExp, max: number, what: string) => (v: unknown) => {
+  const s = text(v, max, what);
+  return re.test(s) ? s : fail(what);
+};
+
+function list<T>(v: unknown, max: number, what: string, read: (v: unknown) => T): T[] {
+  if (v === undefined) return [];
+  if (!Array.isArray(v) || v.length > max) fail(what);
+  return (v as unknown[]).map(read);
+}
+
+// Builds a fresh object field by field, so unknown keys (or __proto__ tricks) never reach the page.
+function build(r: Record<string, unknown>): Profile {
+  const slug = typeof r.slug === 'string' && isSlug(r.slug) ? r.slug : fail('slug');
+  const theme = isThemeId(r.theme) ? r.theme : fail('theme');
+  const c = obj(r.content, 'content');
+  const contact = obj(c.contact ?? {}, 'contact');
+  const media = obj(c.media, 'media');
+  // Each profile uses only its own folder, so one tenant can't wear another's portrait.
+  const own = (re: RegExp, what: string) => (v: unknown) => {
+    const s = match(re, 120, what)(v);
+    return s.startsWith(`/media/${slug}/`) ? s : fail(what);
+  };
+  const hologram = optional(c.hologram, (h) => obj(h, 'hologram'));
+  const bgTolerance = optional(hologram?.bgTolerance, (n) =>
+    typeof n === 'number' && Number.isFinite(n) && n >= 0 && n <= 255 ? n : fail('bgTolerance'));
+
+  const profile: Profile = {
+    slug,
+    theme,
+    firstName: text(c.firstName, 80, 'firstName'),
+    lastName: text(c.lastName, 80, 'lastName'),
+    company: text(c.company, 80, 'company'),
+    org: text(c.org, 160, 'org'),
+    title: localized(c.title, 120, 'title'),
+    kicker: localized(c.kicker, 120, 'kicker'),
+    positioning: localized(c.positioning, 500, 'positioning'),
+    contact: Object.fromEntries(Object.entries({
+      phone: optional(contact.phone, match(PHONE, 16, 'phone')),
+      sms: optional(contact.sms, match(PHONE, 16, 'sms')),
+      email: optional(contact.email, match(EMAIL, 254, 'email')),
+      website: optional(contact.website, (v) => httpsUrl(v, 'website')),
+      bookingUrl: optional(contact.bookingUrl, (v) => httpsUrl(v, 'bookingUrl')),
+    }).filter(([, v]) => v !== undefined)),
+    socials: list(c.socials, 6, 'socials', (v) => {
+      const s = obj(v, 'social');
+      const kind = SOCIALS.find((k) => k === s.kind) ?? fail('social kind');
+      return { kind, url: httpsUrl(s.url, 'social url') };
+    }),
+    services: list(c.services, 12, 'services', (v) => {
+      const s = obj(v, 'service');
+      return { name: text(s.name, 80, 'service name'), body: localized(s.body, 500, 'service body') };
+    }),
+    media: {
+      portrait: own(PORTRAIT, 'portrait')(media.portrait),
+      ...(media.vcardPhoto != null && { vcardPhoto: own(VCARD_PHOTO, 'vcardPhoto')(media.vcardPhoto) }),
+      ...(media.idleVideo != null && { idleVideo: own(VIDEO, 'idleVideo')(media.idleVideo) }),
+    },
+  };
+  return bgTolerance === undefined ? profile : { ...profile, hologram: { bgTolerance } };
+}
+
+/** A database row as a Profile, or null (and the reason logged) when any field is out of bounds. */
+export function parseProfile(row: unknown): Profile | null {
+  try {
+    return build(obj(row, 'row'));
+  } catch (err) {
+    if (!(err instanceof Invalid)) throw err;
+    console.error(`[profile] rejected stored profile: invalid ${err.message}`);
+    return null;
+  }
+}
+
+/** The inverse, for seeding the database from src/config. */
+export function toRow({ slug, theme, ...content }: Profile): Row {
+  return { slug, theme, content };
+}

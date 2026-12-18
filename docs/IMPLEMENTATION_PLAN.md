@@ -19,6 +19,7 @@ Each phase ships only when its acceptance criteria pass. Prices, names and timel
 
 ## Phase 2 — SaaS infrastructure (in progress)
 - ✅ Tenancy schema with RLS: organizations, memberships, profiles, cards, consent, audit (`supabase/migrations/`, 29 DB tests, see DATABASE_SCHEMA / SECURITY_MODEL), live in Supabase project `grandeza-cards` since 2026-12-18
+- ✅ Card pages, vCard, QR and `/n/<token>` read from Supabase through the two public RPCs, with every stored profile validated before rendering. The app falls back to `src/config` when the Supabase env isn't set. Kai's profile and printed card are seeded
 - ⏳ Needs Kai: a Stripe **test-mode** sandbox; a Sentry project
 Supabase (orgs, memberships, digital_profiles, physical_cards, RLS on every table) replacing `src/config/*` behind the same `getProfile` / `resolveCard` calls · Supabase Auth · dashboard · Hologram Studio v1 (upload, theme pick, publish) · Stripe subscriptions + server-side entitlements · Sentry · error reporting from the error screens · nonce-based CSP once pages render per request.
 

@@ -10,6 +10,7 @@ export const CARDS: PhysicalCard[] = [
 ];
 
 const TOKEN = /^[A-Za-z0-9_-]{16,64}$/;
+export const isCardToken = (t: string) => TOKEN.test(t);
 
 export type Resolution =
   | { kind: 'profile'; path: string }
@@ -18,7 +19,7 @@ export type Resolution =
 
 // Only ever resolves to an internal /p/<slug> path, so a card can't become an open redirect.
 export function resolveCard(token: string, cards: PhysicalCard[] = CARDS): Resolution {
-  if (!TOKEN.test(token)) return { kind: 'unknown' };
+  if (!isCardToken(token)) return { kind: 'unknown' };
   const card = cards.find((c) => c.token === token);
   if (!card) return { kind: 'unknown' };
   if (card.status !== 'active') return { kind: 'revoked' };

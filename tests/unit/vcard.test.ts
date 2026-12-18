@@ -24,4 +24,10 @@ describe('buildVCard', () => {
     const v = buildVCard({ firstName: 'K', note: 'hi\nEMAIL:evil@x.y' });
     expect(v).not.toMatch(/\r\nEMAIL:/);
   });
+
+  test('a bare carriage return cannot start a new property either', () => {
+    const v = buildVCard({ firstName: 'K', org: 'G\rURL:https://evil.com', note: 'a\r\nTEL:+1' });
+    expect(v.split('\r\n').filter((l) => /^(URL|TEL)/.test(l))).toEqual([]);
+    expect(v).not.toMatch(/\r(?!\n)/);
+  });
 });

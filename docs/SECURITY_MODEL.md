@@ -25,9 +25,32 @@ Cross-tenant read / update / delete / insert, self-joining another org, card →
 Mutation checks (each must make tests fail, and does): RLS off on profiles → 5 fail; TRUNCATE revoke removed → 4 fail; consent stamp removed → 1 fails.
 
 ## Independent review (2026-12-18)
-A separate security-reviewer pass found 0 critical, 1 high (anon bulk read of published profiles), 4 medium (TRUNCATE grant, consent backdating, lost-card revival via token swap, evidence lost on org cascade) and 9 low. All high and medium findings and the lows L1, L2, L3, L4, L5, L6, L7, L8 and L9 (search_path) are fixed and covered by tests. Still to do: invitations that the invitee accepts (instead of admins adding anyone directly), an initplan-friendly `my_org_ids()` helper once tables grow, and validating `content` URLs when the app reads profiles from the database.
+A separate security-reviewer pass found 0 critical, 1 high (anon bulk read of published profiles), 4 medium (TRUNCATE grant, consent backdating, lost-card revival via token swap, evidence lost on org cascade) and 9 low. All high and medium findings and the lows L1, L2, L3, L4, L5, L6, L7, L8 and L9 (search_path) are fixed and covered by tests. Still to do: invitations that the invitee accepts (instead of admins adding anyone directly), an initplan-friendly `my_org_ids()` helper once tables grow.
 
 Supabase advisors on the live project (2026-12-18): trigger functions were callable as `/rpc` endpoints and three foreign keys lacked indexes; both fixed in `20261218010000_advisor_fixes.sql` and tested. The remaining warnings are the three RPCs that are public on purpose: `get_published_profile`, `resolve_card` (anon) and `create_organization` (signed-in).
+
+## Rendering stored profiles (`src/lib/profile-schema.ts`, `tests/unit/profile-schema.test.ts`)
+Profile `content` is written by tenants, so the app treats it as hostile. Every row is rebuilt field by field before rendering, and any invalid field rejects the whole profile (the page answers 404 and the reason is logged):
+- Links must start with `https://`, parse as a URL, carry no credentials and be at most 2048 characters, so `javascript:` and `data:` are rejected.
+- Phone and SMS numbers must be E.164. Email addresses cannot contain `? & ; : /`, so `tel:` and `mailto:` links can't carry extra parameters.
+- Media must be `/media/<own slug>/<name>.<jpg|png|webp|mp4>`, with no dots in the path. That stops path traversal into `readFile`, and one tenant can't use another's portrait.
+- Text has length limits, and control, line-separator and bidi characters are rejected. The vCard builder also escapes CR, LF and CRLF.
+- Unknown keys are dropped.
+
+Card taps (`resolve_card`) are never cached, so a revoked card answers 410 on the next tap. Published profiles are cached for at most 5 minutes, the shortest lifetime Next still prerenders. Studio's publish and unpublish actions must call `revalidateTag('profile:<slug>')` to make changes immediate.
+
+The proxy keeps a per-instance cache of at most 1000 slugs for 60 seconds and evicts the oldest entry first. If a lookup fails it lets the request through, and the page runs its own lookup.
+
+The server refuses to start the database layer unless `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` starts with `sb_publishable_`, so a pasted secret key can't reach the browser.
+
+Verified against the live project on 2026-12-18:
+- a profile with a `javascript:` website → 404
+- a new valid profile → 200, served from the database
+- a revoked card → 410
+- an anonymous `select` on the tables → permission denied
+- `/rpc/write_audit` → not found
+
+The probe rows were deleted afterwards. A second security-reviewer pass found 0 critical and 0 high issues; its 1 medium and 5 low findings are fixed, except a rate limit on `/p/*`, which belongs in Vercel Firewall at deploy time.
 
 ## Existing app controls
 - `/n/[token]` redirects only to an internal `/p/<slug>`; unknown tokens 404, revoked 410.

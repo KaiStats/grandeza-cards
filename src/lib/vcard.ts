@@ -1,5 +1,5 @@
 // vCard 3.0 builder (ported from hologram-card/vcard.js). Pure, unit-tested.
-const esc = (s: string) => s.replace(/\\/g, '\\\\').replace(/\n/g, '\\n').replace(/([,;])/g, '\\$1');
+const esc = (s: string) => s.replace(/\\/g, '\\\\').replace(/\r\n|\r|\n/g, '\\n').replace(/([,;])/g, '\\$1');
 
 // RFC 2425: lines over 75 octets fold with CRLF + space.
 export function fold(line: string): string {

@@ -1,14 +1,15 @@
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { Card } from '@/components/card/Card';
-import { fullName, getProfile, PROFILES } from '@/config/profiles';
+import { fullName, PROFILES } from '@/config/profiles';
+import { loadProfile } from '@/lib/data';
 
 export async function generateStaticParams() {
   return PROFILES.map((p) => ({ slug: p.slug }));
 }
 
 export async function generateMetadata({ params }: PageProps<'/p/[slug]'>): Promise<Metadata> {
-  const profile = getProfile((await params).slug);
+  const profile = await loadProfile((await params).slug);
   if (!profile) return {};
   const title = `${fullName(profile)} · ${profile.company}`;
   return {
@@ -20,7 +21,7 @@ export async function generateMetadata({ params }: PageProps<'/p/[slug]'>): Prom
 }
 
 export default async function ProfilePage({ params }: PageProps<'/p/[slug]'>) {
-  const profile = getProfile((await params).slug);
+  const profile = await loadProfile((await params).slug);
   if (!profile) notFound();
   return <Card profile={profile} />;
 }

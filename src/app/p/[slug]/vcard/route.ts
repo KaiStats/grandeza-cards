@@ -1,6 +1,7 @@
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
-import { fullName, getProfile, PROFILES } from '@/config/profiles';
+import { fullName, PROFILES } from '@/config/profiles';
+import { loadProfile } from '@/lib/data';
 import { buildVCard } from '@/lib/vcard';
 import { configuredSiteUrl } from '@/lib/site-url';
 
@@ -10,7 +11,7 @@ export async function generateStaticParams() {
 
 export async function GET(_req: Request, ctx: RouteContext<'/p/[slug]/vcard'>) {
   const { slug } = await ctx.params;
-  const p = getProfile(slug);
+  const p = await loadProfile(slug);
   if (!p) return new Response('Not found', { status: 404 });
 
   let photoBase64: string | undefined;
