@@ -1,6 +1,6 @@
 # Database schema
 
-Postgres 17 on Supabase. Migrations live in `supabase/migrations/` and are tested by `tests/db/` on an in-process Postgres (PGlite) with Supabase's `anon` / `authenticated` roles. No Supabase project exists for Grandeza Cards yet (see INTEGRATION_INVENTORY).
+Postgres 17 on Supabase. Migrations live in `supabase/migrations/` and are tested by `tests/db/` on an in-process Postgres (PGlite) with Supabase's `anon` / `authenticated` roles. Live in Supabase project `grandeza-cards` (`pszwmdnftwvrcldebhqc`, us-west-1); apply new migrations there only after `npm test` passes.
 
 ## Shipped (migration `20261218000000_core_tenancy`)
 

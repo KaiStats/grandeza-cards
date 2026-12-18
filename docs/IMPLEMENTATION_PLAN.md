@@ -18,8 +18,8 @@ Each phase ships only when its acceptance criteria pass. Prices, names and timel
 **Open for Phase 1 sign-off (needs Kai):** review the Spanish copy; real-device test on iPhone + Android; production URL for `NEXT_PUBLIC_APP_URL`.
 
 ## Phase 2 — SaaS infrastructure (in progress)
-- ✅ Tenancy schema with RLS: organizations, memberships, profiles, cards, consent, audit (`supabase/migrations/`, 18 DB tests, see DATABASE_SCHEMA / SECURITY_MODEL)
-- ⏳ Needs Kai: a **new** Supabase project for Grandeza Cards; a Stripe **test-mode** sandbox; a Sentry project
+- ✅ Tenancy schema with RLS: organizations, memberships, profiles, cards, consent, audit (`supabase/migrations/`, 29 DB tests, see DATABASE_SCHEMA / SECURITY_MODEL), live in Supabase project `grandeza-cards` since 2026-12-18
+- ⏳ Needs Kai: a Stripe **test-mode** sandbox; a Sentry project
 Supabase (orgs, memberships, digital_profiles, physical_cards, RLS on every table) replacing `src/config/*` behind the same `getProfile` / `resolveCard` calls · Supabase Auth · dashboard · Hologram Studio v1 (upload, theme pick, publish) · Stripe subscriptions + server-side entitlements · Sentry · error reporting from the error screens · nonce-based CSP once pages render per request.
 
 ## Phase 3 — AI concierge

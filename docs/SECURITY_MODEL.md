@@ -19,7 +19,7 @@
 
 Billing rights arrive with the Stripe migration.
 
-## Tested (`npm test` → `tests/db/tenancy.test.ts`, 28 tests)
+## Tested (`npm test` → `tests/db/tenancy.test.ts`, 29 tests)
 Cross-tenant read / update / delete / insert, self-joining another org, card → foreign profile, moving rows or memberships between orgs/people, TRUNCATE, anon writes, bulk reads of profiles and cards, internal helpers, anonymous-sign-in squatting, reserved slugs, role limits for designer and analyst, last-owner protection, forged dates, lost-card revival, permanent tokens, consent backdating and rewriting, audit attribution and forgery, client org deletion, evidence surviving server-side deletion.
 
 Mutation checks (each must make tests fail, and does): RLS off on profiles → 5 fail; TRUNCATE revoke removed → 4 fail; consent stamp removed → 1 fails.
@@ -27,10 +27,12 @@ Mutation checks (each must make tests fail, and does): RLS off on profiles → 5
 ## Independent review (2026-12-18)
 A separate security-reviewer pass found 0 critical, 1 high (anon bulk read of published profiles), 4 medium (TRUNCATE grant, consent backdating, lost-card revival via token swap, evidence lost on org cascade) and 9 low. All high and medium findings and the lows L1, L2, L3, L4, L5, L6, L7, L8 and L9 (search_path) are fixed and covered by tests. Still to do: invitations that the invitee accepts (instead of admins adding anyone directly), an initplan-friendly `my_org_ids()` helper once tables grow, and validating `content` URLs when the app reads profiles from the database.
 
+Supabase advisors on the live project (2026-12-18): trigger functions were callable as `/rpc` endpoints and three foreign keys lacked indexes; both fixed in `20261218010000_advisor_fixes.sql` and tested. The remaining warnings are the three RPCs that are public on purpose: `get_published_profile`, `resolve_card` (anon) and `create_organization` (signed-in).
+
 ## Existing app controls
 - `/n/[token]` redirects only to an internal `/p/<slug>`; unknown tokens 404, revoked 410.
 - Unknown `/p/<slug>` returns a real 404 from `src/proxy.ts`.
 - CSP + security headers in `next.config.ts` (nonce CSP planned once pages render per request).
 
 ## Open before any public launch
-Sentry on every error path · rate limiting and bot protection on contact exchange and concierge · Stripe webhook signature + idempotency · storage policies by org path · a separate Supabase project (the existing one holds another product's data).
+Sentry on every error path · rate limiting and bot protection on contact exchange and concierge · Stripe webhook signature + idempotency · storage policies by org path.

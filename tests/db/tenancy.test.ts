@@ -136,6 +136,15 @@ describe('public visitors', () => {
     await expect(db.query(`select private.is_org_member($1)`, [orgA])).rejects.toThrow(/permission denied/);
   });
 
+  test('cannot reach the trigger functions as RPC endpoints', async () => {
+    const { rows } = await db.query<{ fn: string; role: string }>(`
+      select p.oid::regprocedure::text fn, r.role from pg_proc p
+      cross join (values ('anon'), ('authenticated')) r(role)
+      where p.pronamespace = 'public'::regnamespace and p.prorettype = 'trigger'::regtype
+        and has_function_privilege(r.role, p.oid, 'execute')`);
+    expect(rows).toEqual([]);
+  });
+
   test('cannot write anything or create organizations', async () => {
     await as('anon');
     await expect(db.query(`update public.digital_profiles set theme = 'noir'`)).rejects.toThrow(/permission denied/);
