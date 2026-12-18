@@ -32,6 +32,64 @@ Calendar adapters (Google first) with idempotent booking · lead pipeline · not
 ## Phase 5+ — Advanced media, commerce, resellers
 ElevenLabs greeting (paid credits: approval first) · authorized voice clone with consent records · physical card orders · white-label · AR.
 
+## The 20 card features (Kai, 2026-12-18)
+
+Every feature lives **inside the card** (`/p/<slug>`). It is managed from the dashboard, and the contact buttons keep working when that feature is off or down.
+
+| # | Feature | Priority | Status | Where it lands |
+|---|---|---|---|---|
+| 1 | Cinematic hologram reveal | High | ✅ Particles build the figure, then hand over to the film-graded photo (2D canvas) | Phase 1 |
+| 2 | Natural idle animation | High | ✅ Breathing and blinking loop; phones that can't render it at frame rate keep the still | Phase 1 |
+| 3 | Interactive AI avatar | High | ❌ Text concierge first: Claude answers only from approved knowledge and can only take allowed actions, with a disclosure shown | Phase 3 |
+| 4 | Voice conversation | High | ❌ The visitor taps to talk (the microphone is never opened automatically) | Phase 5 |
+| 5 | Digital twin voice | High | ❌ Needs Kai's recording and a signed consent record (`consent_records.kind = 'voice_clone'` exists) | Phase 5 |
+| 6 | Multilingual greetings | High | 🟡 EN/ES interface done. A pre-recorded greeting of about 10 s, played only when the visitor taps, is separate from real-time lip-sync (which is far costlier) | Phase 5 |
+| 7 | Instant appointment booking | High | 🟡 Book opens grandeza.io (Maya). Booking inside the card through Google Calendar, without double-booking on retries | Phase 4 |
+| 8 | Two-way contact exchange | High | ❌ Visitor shares their details with an explicit consent checkbox, rate-limited | Phase 2 (after Auth) |
+| 9 | Smart lead qualification | High | ❌ Rules first, then scoring from concierge conversations | Phase 4 |
+| 10 | Live business information | High | 🟡 Services shown. Hours and pricing need fields in Studio | Phase 2 |
+| 11 | Digital portfolio | High | ❌ Media table and storage, with files kept in each organization's own folder | Phase 2 |
+| 12 | CRM integration | High | ❌ Webhook adapter. HubSpot is connected in Claude, so it is the first target | Phase 4 |
+| 13 | Analytics dashboard | High | ❌ Records taps, scans, saves and bookings (`nfc_tap`, `qr_scan`, `contact_saved`…) | Phase 4 |
+| 14 | 3D product showcase | Medium | ❌ Needs GLB product models; loaded only when the visitor opens it | Phase 6 |
+| 15 | AR placement | Medium | ❌ iOS Quick Look and Android Scene Viewer, supported assets only | Phase 6 |
+| 16 | Gyroscope parallax | Medium | ❌ Small job. iOS asks for permission when the visitor taps; respects reduced motion | Next small win |
+| 17 | Apple/Google Wallet | Medium | ❌ Apple needs a Developer account and a pass-signing certificate; Google needs an issuer account | Phase 5 |
+| 18 | Dynamic promotions | Medium | ❌ A promotion field with start and end dates, changed in Studio, with no card reprint | Phase 4 |
+| 19 | AI follow-up | Medium | ❌ Only to visitors who consented, sent through Resend (grandeza.io is verified) | Phase 4 |
+| 20 | Team management | High | 🟡 Organizations, 7 roles, memberships and RLS are built and tested. Invitations and the dashboard interface are still to do | Phase 2 |
+
+## Quality standards (acceptance criteria for every phase)
+
+| Requirement | Target | Status, measured 2026-12-18 |
+|---|---|---|
+| Mobile LCP | < 2.5 s at p75 | ✅ Lab: 1.8 s with throttling actually applied (slow 4G, CPU slowed 4×); Lighthouse's simulated estimate is 2.6 s. The p75 field figure needs a deploy (Vercel Speed Insights) |
+| Animation | 60 FPS on capable devices | 🟡 Building the glow is now one blur pass instead of one per edge cell. Idle video frames must render in under 10 ms, or the device keeps the still image. Long main-thread tasks fell from 14 s to 0.4–2 s. A real iPhone/Android test is still needed |
+| Mobile compatibility | iOS Safari, Android Chrome | 🟡 Tested in simulated and headless browsers only; needs a real-device test |
+| Accessibility | WCAG 2.2 AA | 🟡 Lighthouse accessibility 100, and all themes pass the AA contrast test. A full manual audit is still to do |
+| Audio | Plays only when the visitor starts it | ✅ The card has no audio yet. Every future sound starts only on a visitor's tap |
+| Video | Optimized, with a static fallback | ✅ 104 KB loop; the still is used for reduced motion, Data Saver, playback failure or slow devices |
+| Security | Tenant isolation, API keys on the server | ✅ RLS plus 29 database tests; only the publishable key reaches the browser; two security reviews. Sentry and rate limits are in progress |
+| Voice cloning | Explicit, documented authorization | 🟡 The consent table is append-only and server-stamped. Nothing is cloned without a consent record |
+| AI answers | Approved knowledge, controlled actions | ❌ Phase 3 design rule: answers come only from approved knowledge, actions are limited to an allowed list, and every answer is disclosed as AI |
+| Privacy | Data collected only with consent | 🟡 The schema records consent; contact exchange (#8) will require it |
+| Reliability | Contact works if AI fails | ✅ Name, Save Contact and links work without JS, video, canvas or AI (project rule) |
+| Motion | Respects reduced motion | ✅ Reduced motion shows a single still frame (unit-tested) |
+
+A phone screen shows a holographic *illusion* built from video, canvas and (later) WebGL, not a free-floating hologram. AR placement and interactive 3D avatars need extra assets and device support.
+
+## Stack check (against Kai's canonical stack)
+
+| Layer | Canonical | In this repo |
+|---|---|---|
+| Frontend | TypeScript/React, Tailwind, Next.js 14+ | ✅ Next 16.5 App Router (Cache Components), React 19.3, TS, Tailwind 4 (reset only; themes are tokens) |
+| Database and auth | Supabase Postgres + RLS, Supabase Auth | ✅ `grandeza-cards` project, RLS on every table · Auth is next in Phase 2 |
+| Payments | Stripe with idempotency keys | ⏳ Needs a test-mode sandbox (the account is live-only) |
+| Monitoring | Sentry, a hard pre-launch gate | 🟡 Being wired now; switches on once a DSN exists |
+| AI | Claude (pin: `claude-sonnet-4-6`), Voyage embeddings | ⏳ Phase 3, behind a server-side provider adapter. Model choice to be confirmed then |
+| Voice and media | ElevenLabs, Higgsfield | ✅ Connected; any paid generation needs Kai's approval |
+| Hosting | Vercel | ⏳ Not deployed. Hobby doesn't allow commercial use, so Pro is needed before charging customers |
+
 ## Where we are against the HOLO PRESENCE spec (2026-12-18)
 
 | Spec area | Status |

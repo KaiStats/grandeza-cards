@@ -125,6 +125,10 @@ export const dotMix = (sinceLive: number, texture: number) =>
   texture + (1 - texture) * (1 - clamp01(sinceLive / HANDOFF_MS));
 
 const HANDOFF_MS = 800;
+// A video frame must grade in this many ms (of a 16.7 ms frame) or the device keeps the still.
+const VIDEO_FRAME_BUDGET_MS = 10;
+const VIDEO_TRIAL_FRAMES = 12;
+const VIDEO_WARMUP_FRAMES = 3; // first frames pay decode/upload costs that don't recur
 const CUT_MAX = 720;        // graded photo resolution cap (px); drawn scaled, so resizes don't rebuild it
 const PUSH_MS = 24000;      // one slow push-in and pull-back
 const PUSH = 0.025;         // max zoom on the face
@@ -143,6 +147,7 @@ export type EngineOptions = {
   dust?: number;
   texture?: number;     // dot opacity left over the photo once live
   grade?: Grade;
+  onSlowVideo?: () => void; // the device can't grade video frames inside the frame budget; the still takes over
 };
 
 const STRIDE = 5; // x, y, brightness, rim, revealAt
@@ -168,7 +173,9 @@ export function createHologram(canvas: HTMLCanvasElement, initial: EngineOptions
   let aspect = 1;
   let gridCols = 1;
   let lastStamp = -1;
-  let still: HTMLImageElement | null = null; // outline, dots and rim light come from the still; a video only repaints the photo
+  let videoCost = 0; // moving average of paintCut on video frames (ms)
+  let videoFrames = 0;
+  let stillImg: HTMLImageElement | null = null; // outline, dots and rim light come from the still; a video only repaints the photo
   let level = 0;
   let dpr = 1;
   let cssW = 0;
@@ -188,7 +195,7 @@ export function createHologram(canvas: HTMLCanvasElement, initial: EngineOptions
     cssW = canvas.clientWidth;
     canvas.width = Math.round(cssW * dpr);
     canvas.height = Math.round(canvas.clientHeight * dpr);
-    if (still) { sample(still); lastStamp = -1; }
+    if (stillImg) { sample(stillImg); lastStamp = -1; }
     if (opts.reducedMotion) draw(performance.now());
   }
 
@@ -284,9 +291,11 @@ export function createHologram(canvas: HTMLCanvasElement, initial: EngineOptions
     gctx.fillStyle = '#000';
     const cw = W / cols;
     const ch = H / rows;
+    gctx.beginPath(); // one path, one blur pass: per-rect shadows cost a blur each
     for (let i = 0; i < rims.length; i += 2) {
-      gctx.fillRect(rims[i] * W - cw - off, rims[i + 1] * H - ch, cw * 2, ch * 2);
+      gctx.rect(rims[i] * W - cw - off, rims[i + 1] * H - ch, cw * 2, ch * 2);
     }
+    gctx.fill();
     gctx.shadowBlur = 0;
     gctx.shadowOffsetX = 0;
     gctx.globalCompositeOperation = 'destination-in';
@@ -351,7 +360,17 @@ export function createHologram(canvas: HTMLCanvasElement, initial: EngineOptions
     if (hasCut && source && 'videoWidth' in source && source.videoWidth && source.currentTime !== lastStamp) {
       lastStamp = source.currentTime;
       const [sx, sy, sw, sh] = cropTo(source.videoWidth, source.videoHeight, aspect);
+      const t0 = performance.now();
       paintCut(source, sx, sy, sw, sh);
+      const cost = performance.now() - t0;
+      videoFrames++;
+      if (videoFrames > VIDEO_WARMUP_FRAMES) videoCost = videoFrames === VIDEO_WARMUP_FRAMES + 1 ? cost : videoCost * 0.8 + cost * 0.2;
+      if (videoFrames >= VIDEO_WARMUP_FRAMES + VIDEO_TRIAL_FRAMES && videoCost > VIDEO_FRAME_BUDGET_MS && stillImg) {
+        console.warn(`[hologram] video frames cost ${videoCost.toFixed(1)} ms; keeping the still`);
+        source = stillImg;
+        paintCut(stillImg, 0, 0, stillImg.naturalWidth, stillImg.naturalHeight);
+        opts.onSlowVideo?.();
+      }
     }
 
     const still = opts.reducedMotion;
@@ -481,12 +500,12 @@ export function createHologram(canvas: HTMLCanvasElement, initial: EngineOptions
     setSource(el: HTMLImageElement | HTMLVideoElement) {
       source = el;
       lastStamp = -1;
-      if (!('videoWidth' in el)) { still = el; sample(el); }
+      if (!('videoWidth' in el)) { stillImg = el; sample(el); }
       wake();
     },
     setLook(look: Pick<EngineOptions, 'holo' | 'mode' | 'tint' | 'texture' | 'grade'>) {
       opts = { ...opts, ...look };
-      if (still) { sample(still); lastStamp = -1; }
+      if (stillImg) { sample(stillImg); lastStamp = -1; }
       wake();
     },
     setPhase(next: EnginePhase, durationMs = 1000) {

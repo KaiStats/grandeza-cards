@@ -24,6 +24,9 @@ type Props = {
   ref?: Ref<HologramHandle>;
 };
 
+// Resolves after the browser has painted the next frame, or after 250 ms where frames are paused (hidden tab).
+const afterPaint = () => new Promise<void>((r) => { requestAnimationFrame(() => setTimeout(r, 0)); setTimeout(r, 250); });
+
 const sleep = (ms: number, signal: AbortSignal) =>
   new Promise<void>((resolve, reject) => {
     const id = setTimeout(resolve, ms);
@@ -38,6 +41,8 @@ export function Hologram({ portrait, idleVideo, label, theme, introKey, bgTolera
   const ready = useRef<Promise<HTMLImageElement> | null>(null);
   const run = useRef<AbortController | null>(null);
   const reduced = useRef(false);
+  const stopVideo = useRef<(() => void) | null>(null);
+  const videoTooSlow = useRef(false);
   const [phase, setPhase] = useState<StagePhase>('loading');
 
   async function play(skipIntro: boolean) {
@@ -84,6 +89,7 @@ export function Hologram({ portrait, idleVideo, label, theme, introKey, bgTolera
     try {
       engine.current = createHologram(canvasRef.current!, {
         ...look(theme), reducedMotion: reduced.current, bgTolerance,
+        onSlowVideo: () => { videoTooSlow.current = true; stopVideo.current?.(); },
       });
     } catch (err) {
       console.error('[hologram] renderer unavailable', err);
@@ -93,14 +99,17 @@ export function Hologram({ portrait, idleVideo, label, theme, introKey, bgTolera
     }
     const img = new Image();
     img.src = portrait;
-    ready.current = img.decode().then(() => { engine.current?.setSource(img); return img; });
-    ready.current.catch((err) => { console.error('[hologram] portrait failed to load', err); setPhase('error'); });
+    // Sampling and grading the portrait is the heaviest step: let the name and contact buttons paint first.
+    const e = engine.current;
+    let live = true; // a portrait change or unmount must not land the old image on the new engine
+    ready.current = img.decode().then(afterPaint).then(() => { if (live) e.setSource(img); return img; });
+    ready.current.catch((err) => { if (!live) return; console.error('[hologram] portrait failed to load', err); setPhase('error'); });
 
     let seen = false;
     try { seen = localStorage.getItem(seenKey(introKey)) === '1'; } catch { /* storage blocked */ }
     play(reduced.current || seen);
 
-    return () => { run.current?.abort(); engine.current?.destroy(); engine.current = null; };
+    return () => { live = false; run.current?.abort(); engine.current?.destroy(); engine.current = null; };
     // eslint-disable-next-line react-hooks/exhaustive-deps -- mount once; theme changes go through setLook below
   }, [portrait, introKey]);
 
@@ -112,7 +121,7 @@ export function Hologram({ portrait, idleVideo, label, theme, introKey, bgTolera
   // Data Saver keep the still; a clip that can't play leaves the still in place.
   useEffect(() => {
     const saveData = (navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData;
-    if (phase !== 'idle' || !idleVideo || reduced.current || saveData) return;
+    if (phase !== 'idle' || !idleVideo || reduced.current || saveData || videoTooSlow.current) return;
     const v = document.createElement('video');
     v.muted = true;
     v.loop = true;
@@ -121,7 +130,9 @@ export function Hologram({ portrait, idleVideo, label, theme, introKey, bgTolera
     v.src = idleVideo;
     v.addEventListener('playing', () => engine.current?.setSource(v), { once: true });
     v.play().catch((err) => console.warn('[hologram] idle loop unavailable, keeping the still', err));
-    return () => { v.pause(); v.removeAttribute('src'); v.load(); };
+    const stop = () => { v.pause(); v.removeAttribute('src'); v.load(); };
+    stopVideo.current = stop;
+    return () => { stopVideo.current = null; stop(); };
   }, [phase, idleVideo]);
 
   return (
