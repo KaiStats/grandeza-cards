@@ -16,6 +16,7 @@ export type HologramHandle = { replay(): void; setLevel(v: number): void };
 
 type Props = {
   portrait: string;
+  idleVideo?: string;
   label: string;
   theme: Theme;
   introKey: string;
@@ -31,7 +32,7 @@ const sleep = (ms: number, signal: AbortSignal) =>
 
 const seenKey = (k: string) => `gz:intro:${k}`;
 
-export function Hologram({ portrait, label, theme, introKey, bgTolerance, ref }: Props) {
+export function Hologram({ portrait, idleVideo, label, theme, introKey, bgTolerance, ref }: Props) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const engine = useRef<HologramEngine | null>(null);
   const ready = useRef<Promise<HTMLImageElement> | null>(null);
@@ -106,6 +107,22 @@ export function Hologram({ portrait, label, theme, introKey, bgTolerance, ref }:
   useEffect(() => {
     engine.current?.setLook(look(theme));
   }, [theme]);
+
+  // Once the intro has landed, the still comes alive with the idle loop. Reduced motion and
+  // Data Saver keep the still; a clip that can't play leaves the still in place.
+  useEffect(() => {
+    const saveData = (navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData;
+    if (phase !== 'idle' || !idleVideo || reduced.current || saveData) return;
+    const v = document.createElement('video');
+    v.muted = true;
+    v.loop = true;
+    v.playsInline = true;
+    v.setAttribute('playsinline', ''); // iOS needs the attribute for inline muted autoplay
+    v.src = idleVideo;
+    v.addEventListener('playing', () => engine.current?.setSource(v), { once: true });
+    v.play().catch((err) => console.warn('[hologram] idle loop unavailable, keeping the still', err));
+    return () => { v.pause(); v.removeAttribute('src'); v.load(); };
+  }, [phase, idleVideo]);
 
   return (
     <div className="holo-stage" data-phase={phase}>

@@ -80,6 +80,14 @@ export const cellNoise = (i: number) => {
 // Bottom rows assemble first, the head last, with jitter so it reads as light, not a wipe.
 export const revealAt = (y: number, i: number) => (1 - y) * 0.78 + cellNoise(i) * 0.22;
 
+// Centre crop of a vw×vh frame to the still's aspect (h/w), so a clip rendered at another
+// aspect ratio lines up with the outline sampled from the still. Returns [sx, sy, sw, sh].
+export function cropTo(vw: number, vh: number, aspect: number): [number, number, number, number] {
+  if (vh / vw < aspect) { const sw = vh / aspect; return [(vw - sw) / 2, 0, sw, vh]; }
+  const sh = vw * aspect;
+  return [0, (vh - sh) / 2, vw, sh];
+}
+
 // 3×3 box blur of a cols×rows alpha field; two passes ≈ a soft Gaussian edge.
 export function featherMask(a: Float32Array, cols: number, rows: number): Float32Array {
   const out = new Float32Array(a.length);
@@ -160,6 +168,7 @@ export function createHologram(canvas: HTMLCanvasElement, initial: EngineOptions
   let aspect = 1;
   let gridCols = 1;
   let lastStamp = -1;
+  let still: HTMLImageElement | null = null; // outline, dots and rim light come from the still; a video only repaints the photo
   let level = 0;
   let dpr = 1;
   let cssW = 0;
@@ -179,7 +188,7 @@ export function createHologram(canvas: HTMLCanvasElement, initial: EngineOptions
     cssW = canvas.clientWidth;
     canvas.width = Math.round(cssW * dpr);
     canvas.height = Math.round(canvas.clientHeight * dpr);
-    if (source && !('videoWidth' in source)) sample(source);
+    if (still) { sample(still); lastStamp = -1; }
     if (opts.reducedMotion) draw(performance.now());
   }
 
@@ -263,36 +272,7 @@ export function createHologram(canvas: HTMLCanvasElement, initial: EngineOptions
     const k = Math.min(1, CUT_MAX / w);
     const W = (cut.width = glow.width = Math.round(w * k));
     const H = (cut.height = glow.height = Math.round(h * k));
-    const g = opts.grade;
-    cctx.globalCompositeOperation = 'source-over';
-    cctx.globalAlpha = 1;
-    cctx.drawImage(el, 0, 0, W, H);
-    if (g) {
-      cctx.globalCompositeOperation = 'overlay'; // contrast: the photo over itself
-      cctx.globalAlpha = 0.35;
-      cctx.drawImage(el, 0, 0, W, H);
-      cctx.globalAlpha = 1;
-      if (g.mono) { cctx.globalCompositeOperation = 'saturation'; cctx.fillStyle = '#808080'; cctx.fillRect(0, 0, W, H); }
-      const light = cctx.createLinearGradient(0, 0, W, H * 0.35); // key from upper left, fill from the right
-      light.addColorStop(0, g.key);
-      light.addColorStop(1, g.fill);
-      cctx.globalCompositeOperation = 'soft-light';
-      cctx.globalAlpha = g.strength;
-      cctx.fillStyle = light;
-      cctx.fillRect(0, 0, W, H);
-      const vig = cctx.createRadialGradient(W * 0.5, H * 0.34, 0, W * 0.5, H * 0.34, Math.max(W, H) * 0.78);
-      vig.addColorStop(0.35, '#ffffff');
-      vig.addColorStop(1, '#4a4a4a');
-      cctx.globalCompositeOperation = 'multiply';
-      cctx.globalAlpha = 1;
-      cctx.fillStyle = vig;
-      cctx.fillRect(0, 0, W, H);
-    }
-    cctx.globalCompositeOperation = 'destination-in';
-    cctx.imageSmoothingEnabled = true;
-    cctx.imageSmoothingQuality = 'high';
-    cctx.drawImage(matte, 0, 0, W, H);
-    cctx.globalCompositeOperation = 'source-over';
+    paintCut(el, 0, 0, w, h);
 
     // Rim light: only the blurred shadow of the edge cells lands on the canvas (shapes drawn off-canvas),
     // then the matte keeps it to a halo just inside the silhouette.
@@ -315,6 +295,46 @@ export function createHologram(canvas: HTMLCanvasElement, initial: EngineOptions
     return true;
   }
 
+  // Film-grade one frame of the source (an image, or a video frame cropped to the still's framing)
+  // into the cut canvas, then cut it out with the matte.
+  function paintCut(el: CanvasImageSource, sx: number, sy: number, sw: number, sh: number) {
+    const cctx = cut.getContext('2d');
+    if (!cctx) return;
+    const W = cut.width;
+    const H = cut.height;
+    const g = opts.grade;
+    cctx.clearRect(0, 0, W, H);
+    cctx.globalCompositeOperation = 'source-over';
+    cctx.globalAlpha = 1;
+    cctx.drawImage(el, sx, sy, sw, sh, 0, 0, W, H);
+    if (g) {
+      cctx.globalCompositeOperation = 'overlay'; // contrast: the photo over itself
+      cctx.globalAlpha = 0.35;
+      cctx.drawImage(el, sx, sy, sw, sh, 0, 0, W, H);
+      cctx.globalAlpha = 1;
+      if (g.mono) { cctx.globalCompositeOperation = 'saturation'; cctx.fillStyle = '#808080'; cctx.fillRect(0, 0, W, H); }
+      const light = cctx.createLinearGradient(0, 0, W, H * 0.35); // key from upper left, fill from the right
+      light.addColorStop(0, g.key);
+      light.addColorStop(1, g.fill);
+      cctx.globalCompositeOperation = 'soft-light';
+      cctx.globalAlpha = g.strength;
+      cctx.fillStyle = light;
+      cctx.fillRect(0, 0, W, H);
+      const vig = cctx.createRadialGradient(W * 0.5, H * 0.34, 0, W * 0.5, H * 0.34, Math.max(W, H) * 0.78);
+      vig.addColorStop(0.35, '#ffffff');
+      vig.addColorStop(1, '#4a4a4a');
+      cctx.globalCompositeOperation = 'multiply';
+      cctx.globalAlpha = 1;
+      cctx.fillStyle = vig;
+      cctx.fillRect(0, 0, W, H);
+    }
+    cctx.globalCompositeOperation = 'destination-in';
+    cctx.imageSmoothingEnabled = true;
+    cctx.imageSmoothingQuality = 'high';
+    cctx.drawImage(matte, 0, 0, W, H);
+    cctx.globalCompositeOperation = 'source-over';
+  }
+
   function progress(t: number) {
     if (phase === 'live') return 1;
     if (phase !== 'materialize') return 0;
@@ -328,9 +348,10 @@ export function createHologram(canvas: HTMLCanvasElement, initial: EngineOptions
     const H = canvas.height;
     ctx!.clearRect(0, 0, W, H);
 
-    if (source && 'videoWidth' in source && source.videoWidth && source.currentTime !== lastStamp) {
+    if (hasCut && source && 'videoWidth' in source && source.videoWidth && source.currentTime !== lastStamp) {
       lastStamp = source.currentTime;
-      sample(source);
+      const [sx, sy, sw, sh] = cropTo(source.videoWidth, source.videoHeight, aspect);
+      paintCut(source, sx, sy, sw, sh);
     }
 
     const still = opts.reducedMotion;
@@ -460,12 +481,12 @@ export function createHologram(canvas: HTMLCanvasElement, initial: EngineOptions
     setSource(el: HTMLImageElement | HTMLVideoElement) {
       source = el;
       lastStamp = -1;
-      if (!('videoWidth' in el)) sample(el);
+      if (!('videoWidth' in el)) { still = el; sample(el); }
       wake();
     },
     setLook(look: Pick<EngineOptions, 'holo' | 'mode' | 'tint' | 'texture' | 'grade'>) {
       opts = { ...opts, ...look };
-      if (source && !('videoWidth' in source)) sample(source);
+      if (still) { sample(still); lastStamp = -1; }
       wake();
     },
     setPhase(next: EnginePhase, durationMs = 1000) {

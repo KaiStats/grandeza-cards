@@ -89,6 +89,7 @@ export function Card({ profile }: { profile: Profile }) {
         <Hologram
           ref={holo}
           portrait={profile.media.portrait}
+          idleVideo={profile.media.idleVideo}
           label={t.hologramLabel(name)}
           theme={theme}
           introKey={profile.slug}

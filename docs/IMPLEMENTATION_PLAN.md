@@ -13,6 +13,7 @@ Each phase ships only when its acceptance criteria pass. Prices, names and timel
 - Real `404` for unknown cards (checked in `src/proxy.ts` before streaming) · branded not-found, error and global-error screens
 - No-JS: portrait + lit plate via `<noscript>` / `@media (scripting: none)`; reduced motion = single still frame (unit-tested)
 - Contact: phone, email, website; Book opens grandeza.io (Maya takes bookings)
+- Living portrait: 5 s silent seamless idle loop (Higgsfield · Kling 3.0, start = end frame, 104 KB) takes over from the still after the intro; reduced motion / Data Saver keep the still
 
 **Open for Phase 1 sign-off (needs Kai):** review the Spanish copy; real-device test on iPhone + Android; production URL for `NEXT_PUBLIC_APP_URL`.
 
@@ -26,4 +27,4 @@ Claude via server-side provider adapter · tenant-isolated knowledge (Postgres F
 Calendar adapters (Google first) with idempotent booking · lead pipeline · notifications · analytics events (`profile_view`, `nfc_tap`, `qr_scan`, `contact_saved`…) · usage metering + per-tenant cost caps.
 
 ## Phase 5+ — Advanced media, commerce, resellers
-Higgsfield idle loop + ElevenLabs greeting (paid credits: approval first) · authorized voice clone with consent records · physical card orders · white-label · AR.
+ElevenLabs greeting (paid credits: approval first) · authorized voice clone with consent records · physical card orders · white-label · AR.

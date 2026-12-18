@@ -29,6 +29,7 @@ export type Profile = {
   media: {
     portrait: string;    // hologram source + static fallback (in /public)
     vcardPhoto?: string; // small JPEG (≈320px) embedded in Save Contact (in /public)
+    idleVideo?: string;  // silent seamless loop of the portrait, same framing; replaces the still after the intro
   };
   hologram?: { bgTolerance?: number };
 };
@@ -79,7 +80,7 @@ export const PROFILES: Profile[] = [
         },
       },
     ],
-    media: { portrait: '/media/kai/portrait.jpg', vcardPhoto: '/media/kai/avatar.jpg' },
+    media: { portrait: '/media/kai/portrait.jpg', vcardPhoto: '/media/kai/avatar.jpg', idleVideo: '/media/kai/idle.mp4' },
   },
 ];
 

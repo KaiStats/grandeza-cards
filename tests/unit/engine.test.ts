@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { bustFalloff, dotColor, dotMix, featherMask, figureMask, photoAlpha, rimMask, revealAt } from '@/components/hologram/engine';
+import { bustFalloff, cropTo, dotColor, dotMix, featherMask, figureMask, photoAlpha, rimMask, revealAt } from '@/components/hologram/engine';
 
 const rgb = (s: string) => s.match(/\d+/g)!.map(Number);
 
@@ -79,4 +79,13 @@ test('feather softens a hard mask edge without moving its interior', () => {
   expect(f[4]).toBe(1);
   expect(f[1]).toBeGreaterThan(0);
   expect(f[2]).toBeLessThan(1);
+});
+
+test('crop maps a square clip onto the portrait still framing', () => {
+  const [sx, sy, sw, sh] = cropTo(1000, 1000, 900 / 726);
+  expect([sx, sy, sh]).toEqual([expect.closeTo(96.67, 2), 0, 1000]);
+  expect(sw).toBeCloseTo(806.67, 2);
+  const near = (v: number[]) => v.map((n) => expect.closeTo(n, 6));
+  expect(cropTo(726, 1200, 900 / 726)).toEqual(near([0, 150, 726, 900]));
+  expect(cropTo(726, 900, 900 / 726)).toEqual(near([0, 0, 726, 900]));
 });
