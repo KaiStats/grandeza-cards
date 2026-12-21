@@ -5,6 +5,7 @@
 
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { Hologram, type HologramHandle } from '@/components/hologram/Hologram';
+import { Hours } from './Hours';
 import { Icon, type IconName } from './icons';
 import { fullName, type Locale, type Profile } from '@/config/profiles';
 import { isThemeId, THEMES, type ThemeId } from '@/config/themes';
@@ -149,7 +150,7 @@ export function Card({ profile }: { profile: Profile }) {
                 <li key={s.name}>
                   <span className="index">{String(i + 1).padStart(2, '0')}</span>
                   <div>
-                    <h3>{s.name}</h3>
+                    <h3>{s.name}{s.price && <span className="price">{s.price}</span>}</h3>
                     <p>{s.body[lang]}</p>
                   </div>
                 </li>
@@ -157,6 +158,8 @@ export function Card({ profile }: { profile: Profile }) {
             </ol>
           </section>
         )}
+
+        {profile.hours && <Hours hours={profile.hours} t={t} lang={lang} />}
 
         <section className="share" aria-labelledby="gz-share">
           <div className="qr">

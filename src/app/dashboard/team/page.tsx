@@ -2,7 +2,7 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import { Suspense } from 'react';
-import { currentUser, serverClient } from '@/lib/auth';
+import { currentUser, myOrganizations, serverClient } from '@/lib/auth';
 import { assignable, canManage, isRole, type Role } from '@/lib/team';
 import { InviteForm, RemoveForm, RevokeForm, RoleForm } from './TeamControls';
 
@@ -13,10 +13,6 @@ const date = (iso: string) => new Date(iso).toLocaleDateString('en-US', { month:
 export default function TeamPage({ searchParams }: PageProps<'/dashboard/team'>) {
   return (
     <main className="home dash">
-      <header className="dash-head">
-        <p className="wordmark">Grandeza Cards</p>
-        <form action="/auth/signout" method="post"><button className="text-btn">Sign out</button></form>
-      </header>
       <Suspense fallback={<p className="lede">Loading your team…</p>}>
         <Team searchParams={searchParams} />
       </Suspense>
@@ -24,17 +20,13 @@ export default function TeamPage({ searchParams }: PageProps<'/dashboard/team'>)
   );
 }
 
-type Membership = { role: Role; organizations: { id: string; name: string } };
-
 async function Team({ searchParams }: Pick<PageProps<'/dashboard/team'>, 'searchParams'>) {
   const user = await currentUser();
   if (!user) redirect('/login?next=/dashboard/team');
   const supabase = await serverClient();
-  const { data: rows, error } = await supabase
-    .from('organization_memberships').select('role, organizations(id, name)').eq('user_id', user.id)
-    .returns<Membership[]>();
-  if (error) throw new Error(`team: memberships ${error.message}`);
-  if (!rows.length) {
+  const { org: wanted } = await searchParams;
+  const { all: rows, current: mine } = await myOrganizations(user, wanted);
+  if (!mine) {
     return (
       <>
         <h1>No team yet</h1>
@@ -43,8 +35,6 @@ async function Team({ searchParams }: Pick<PageProps<'/dashboard/team'>, 'search
     );
   }
 
-  const { org: wanted } = await searchParams;
-  const mine = rows.find((r) => r.organizations.id === wanted) ?? rows[0];
   const org = mine.organizations;
   const me = mine.role;
   const manager = me === 'owner' || me === 'admin';

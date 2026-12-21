@@ -19,6 +19,9 @@ All timestamps are `timestamptz` (UTC). `organization_id` is immutable on profil
 - `get_published_profile(slug)` (anon) — one published profile; the table itself is not readable by visitors, so contact data can't be bulk-harvested. Replaces `src/config/profiles.ts`.
 - `resolve_card(token)` (anon) — returns `slug, card_status` for one token; cards cannot be listed. Replaces `src/config/cards.ts`.
 
+## Studio drafts (migration `20261222000000_studio_drafts`)
+- `digital_profiles.draft` — `{ theme, content }` saved by Studio and not public until published. `draft` and `content` are each capped at 64 KB (`octet_length` of the JSON text).
+
 ## Team invitations (migration `20261221000000_team_invitations`)
 - `organization_invitations` — email, role, SHA-256 of the link token (the token itself is never stored), 7-day expiry, one open invitation per (organization, email). Owners/admins read and revoke; nobody inserts or updates directly.
 - `create_invitation(org, email, role)` — owner, or admin for non-owner roles; 20 per hour and 50 open per organization; refuses existing members; returns the token once.

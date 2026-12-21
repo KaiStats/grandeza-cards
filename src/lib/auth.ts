@@ -41,3 +41,15 @@ export async function siteOrigin(): Promise<string> {
   if (process.env.NODE_ENV === 'production') throw new Error('NEXT_PUBLIC_APP_URL must be set in production');
   return (await headers()).get('origin') ?? 'http://localhost:3000';
 }
+
+export type Membership = { role: import('@/lib/team').Role; organizations: { id: string; name: string } };
+
+/** The signed-in user's organizations, and the one picked by `?org=` (else the first). */
+export async function myOrganizations(user: Member, wanted?: unknown) {
+  const { data, error } = await (await serverClient())
+    .from('organization_memberships').select('role, organizations(id, name)').eq('user_id', user.id)
+    .returns<Membership[]>();
+  if (error) throw new Error(`memberships: ${error.message}`);
+  const current = data.find((r) => r.organizations.id === wanted) ?? data[0] ?? null;
+  return { all: data, current };
+}

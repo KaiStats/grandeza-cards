@@ -330,6 +330,31 @@ describe('team invitations', () => {
   });
 });
 
+describe('studio drafts', () => {
+  test('editors save drafts that visitors never see', async () => {
+    await as('ben');
+    expect((await db.query(`update public.digital_profiles set draft = '{"theme":"noir","content":{"name":"Secret draft"}}' where id = $1`, [pubA])).affectedRows).toBe(1);
+    await as('anon');
+    const live = await one<{ content: unknown }>(`select content from public.get_published_profile('kai')`);
+    expect(JSON.stringify(live)).not.toContain('Secret draft');
+  });
+
+  test('read-only roles and other tenants cannot write drafts', async () => {
+    for (const who of ['cal', 'eve'] as const) {
+      await as(who);
+      expect((await db.query(`update public.digital_profiles set draft = '{}' where id = $1`, [pubA])).affectedRows).toBe(0);
+    }
+  });
+
+  test('drafts and content are size-capped', async () => {
+    await as('ben');
+    const big = JSON.stringify({ blob: 'x'.repeat(70_000) });
+    await expect(db.query(`update public.digital_profiles set draft = $2::jsonb where id = $1`, [pubA, big])).rejects.toThrow(/check constraint/);
+    await expect(db.query(`update public.digital_profiles set content = $2::jsonb where id = $1`, [pubA, big])).rejects.toThrow(/check constraint/);
+    await db.query(`update public.digital_profiles set draft = null where id = $1`, [pubA]);
+  });
+});
+
 describe('cards, consent and audit', () => {
   test('new cards get a server-generated high-entropy token', async () => {
     await as('ana');

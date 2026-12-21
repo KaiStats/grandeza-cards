@@ -7,6 +7,9 @@ import type { ThemeId } from './themes';
 export type Locale = 'en' | 'es';
 export type Localized = Record<Locale, string>;
 
+/** Opening hours: Monday..Sunday, each one [open, close] range in 24 h "HH:MM", or null when closed. */
+export type Hours = { timeZone: string; week: ([open: string, close: string] | null)[] };
+
 export type Profile = {
   slug: string;
   theme: ThemeId;
@@ -25,7 +28,8 @@ export type Profile = {
     bookingUrl?: string; // Calendly / Cal.com link, shown as "Book a meeting"
   };
   socials: { kind: 'linkedin' | 'x' | 'instagram'; url: string }[];
-  services: { name: string; body: Localized }[];
+  services: { name: string; price?: string; body: Localized }[]; // price is shown as written, e.g. "From $1,500"
+  hours?: Hours;
   media: {
     portrait: string;    // hologram source + static fallback (in /public)
     vcardPhoto?: string; // small JPEG (≈320px) embedded in Save Contact (in /public)

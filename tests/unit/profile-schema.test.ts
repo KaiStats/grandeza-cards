@@ -78,3 +78,65 @@ describe('parseProfile', () => {
     expect(parseProfile(withContent({ hologram: { bgTolerance: 1e9 } }))).toBeNull();
   });
 });
+
+describe('hours and prices', () => {
+  const week = [['09:00', '17:00'], ['09:00', '17:00'], ['09:00', '17:00'], ['09:00', '17:00'], ['09:00', '15:00'], null, null];
+  const valid = { timeZone: 'America/Los_Angeles', week };
+
+  test('accepts a weekly schedule and a written price', () => {
+    const p = parseProfile(withContent({ hours: valid, services: [{ name: 'Scan', price: 'Free', body: { en: 'x' } }] }))!;
+    expect(p.hours).toEqual(valid);
+    expect(p.services[0].price).toBe('Free');
+  });
+
+  test('rejects bad time zones, times, ranges and shapes', () => {
+    for (const hours of [
+      { ...valid, timeZone: 'Mars/Olympus' }, { ...valid, week: week.slice(0, 6) },
+      { ...valid, week: [['17:00', '09:00'], ...week.slice(1)] }, { ...valid, week: [['9:00', '17:00'], ...week.slice(1)] },
+      { ...valid, week: [['09:00', '24:30'], ...week.slice(1)] }, { ...valid, week: Array(7).fill(null) }, 'always',
+    ]) {
+      expect(parseProfile(withContent({ hours }))).toBeNull();
+    }
+    expect(parseProfile(withContent({ services: [{ name: 'x', price: 'p'.repeat(41), body: { en: 'x' } }] }))).toBeNull();
+  });
+});
+
+describe('studio form', async () => {
+  const { fieldsToDraft, normalizePhone, normalizeUrl, profileToFields } = await import('@/lib/studio-form');
+  const { validateProfile } = await import('@/lib/profile-schema');
+
+  test('a profile survives the editor unchanged', () => {
+    const draft = fieldsToDraft(profileToFields(kai), row.content);
+    expect(validateProfile({ slug: kai.slug, ...draft })).toEqual({ profile: kai });
+  });
+
+  test('the form cannot change media, slug or hologram tuning', () => {
+    const fields = { ...profileToFields(kai), media: '/media/other/portrait.jpg', 'media.portrait': '/media/x/y.jpg', slug: 'admin' };
+    const draft = fieldsToDraft(fields, row.content);
+    expect(draft.content.media).toEqual(kai.media);
+    expect('slug' in draft.content).toBe(false);
+  });
+
+  test('friendly input is normalised, everything else is left for the validator', () => {
+    expect(normalizePhone('(702) 844-0938')).toBe('+17028440938');
+    expect(normalizePhone('1 702 844 0938')).toBe('+17028440938');
+    expect(normalizePhone('844-0938')).toBe('8440938');
+    expect(normalizeUrl('grandeza.io')).toBe('https://grandeza.io');
+    expect(normalizeUrl('http://grandeza.io')).toBe('http://grandeza.io');
+    expect(normalizeUrl('javascript:alert(1)')).toBe('javascript:alert(1)');
+    const draft = fieldsToDraft({ ...profileToFields(kai), website: 'javascript:alert(1)' }, row.content);
+    expect(validateProfile({ slug: 'kai', ...draft })).toEqual({ invalid: 'website' });
+  });
+
+  test('hours: blank days are closed, a half-filled day is refused', () => {
+    const base = { ...profileToFields(kai), 'hours.on': '1', 'hours.tz': 'America/Los_Angeles', 'hours.0.open': '09:00', 'hours.0.close': '17:00' };
+    const ok = validateProfile({ slug: 'kai', ...fieldsToDraft(base, row.content) });
+    expect('profile' in ok && ok.profile.hours?.week).toEqual([['09:00', '17:00'], null, null, null, null, null, null]);
+    expect(validateProfile({ slug: 'kai', ...fieldsToDraft({ ...base, 'hours.1.open': '10:00' }, row.content) })).toEqual({ invalid: 'hours' });
+  });
+});
+
+test('hours times must be strings, not arrays that stringify like times', () => {
+  const week = [[['09:00'], ['17:00']], null, null, null, null, null, null];
+  expect(parseProfile(withContent({ hours: { timeZone: 'UTC', week } }))).toBeNull();
+});

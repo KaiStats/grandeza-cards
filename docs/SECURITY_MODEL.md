@@ -36,6 +36,12 @@ Supabase advisors on the live project (2026-12-18): trigger functions were calla
 - An independent review found 0 critical, 0 high, 3 medium (removed admin re-entering through their own link, direct member inserts, no sign-in email limit) and 3 low (sign-out failure ignored, admin overwriting an owner invitation, links built from the request Origin). All are fixed and the database ones are tested (`tests/db/tenancy.test.ts`; removing `20261221010000_team_hardening.sql` fails 5 tests).
 - Still open: a CAPTCHA on sign-in (Turnstile key needed), a shared rate-limit store, and custom SMTP so sign-in email reaches any address.
 
+## Card Studio (2026-12-21)
+- Editors (owner, admin, designer, enforced by RLS) save into `digital_profiles.draft`; visitors only ever read `content` through `get_published_profile`, so drafts are never public. Publish copies the validated draft to `content` and expires the `profile:<slug>` cache tag at once.
+- Studio runs every save and publish through `validateProfile` with the row's own slug; media paths and hologram tuning come from the stored document, never the form. The check that matters remains `parseProfile` on read, because a designer can also write through the REST API.
+- Publish only applies if the row is unchanged since it was read, so a concurrent save is never silently dropped. Draft and content are capped at 64 KB in the database.
+- An independent review found 0 critical, 0 high, 2 medium (a time zone unknown to an old browser could take the card down; discarded text came back on the next save) and 5 low (slug override inside a draft, array-valued hours, character vs byte size check, 60 s proxy miss cache, publish racing a save). All are fixed.
+
 ## Rendering stored profiles (`src/lib/profile-schema.ts`, `tests/unit/profile-schema.test.ts`)
 Profile `content` is written by tenants, so the app treats it as hostile. Every row is rebuilt field by field before rendering, and any invalid field rejects the whole profile (the page answers 404 and the reason is logged):
 - Links must start with `https://`, parse as a URL, carry no credentials and be at most 2048 characters, so `javascript:` and `data:` are rejected.

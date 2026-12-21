@@ -1,7 +1,7 @@
 // Profile content written by tenants is untrusted. Everything the card renders as a link, a vCard
 // line or a file path passes through here; anything that doesn't fit is rejected, never repaired.
 import * as Sentry from '@sentry/nextjs';
-import type { Localized, Profile } from '@/config/profiles';
+import type { Hours, Localized, Profile } from '@/config/profiles';
 import { isThemeId } from '@/config/themes';
 
 type Row = { slug: string; theme: string; content: Record<string, unknown> };
@@ -16,6 +16,8 @@ const PORTRAIT = MEDIA('jpg|jpeg|png|webp');
 const VCARD_PHOTO = MEDIA('jpg|jpeg');
 const VIDEO = MEDIA('mp4');
 const SOCIALS = ['linkedin', 'x', 'instagram'] as const;
+const TIME = /^(?:[01]\d|2[0-3]):[0-5]\d$/;
+const ZONES = new Set([...Intl.supportedValuesOf('timeZone'), 'UTC']);
 
 export const isSlug = (s: string) => SLUG.test(s);
 
@@ -53,6 +55,20 @@ function list<T>(v: unknown, max: number, what: string, read: (v: unknown) => T)
   if (v === undefined) return [];
   if (!Array.isArray(v) || v.length > max) fail(what);
   return (v as unknown[]).map(read);
+}
+
+// One range per day, opening before closing (no overnight ranges yet), at least one open day.
+function hours(v: unknown): Hours {
+  const h = obj(v, 'hours');
+  const timeZone = typeof h.timeZone === 'string' && ZONES.has(h.timeZone) ? h.timeZone : fail('time zone');
+  if (!Array.isArray(h.week) || h.week.length !== 7) fail('hours');
+  const week = (h.week as unknown[]).map((d): [string, string] | null => {
+    if (d === null) return null;
+    const ok = Array.isArray(d) && d.length === 2 && typeof d[0] === 'string' && typeof d[1] === 'string' && TIME.test(d[0]) && TIME.test(d[1]) && d[0] < d[1];
+    return ok ? [d[0], d[1]] : fail('hours');
+  });
+  if (week.every((d) => d === null)) fail('hours');
+  return { timeZone, week };
 }
 
 // Builds a fresh object field by field, so unknown keys (or __proto__ tricks) never reach the page.
@@ -95,7 +111,8 @@ function build(r: Record<string, unknown>): Profile {
     }),
     services: list(c.services, 12, 'services', (v) => {
       const s = obj(v, 'service');
-      return { name: text(s.name, 80, 'service name'), body: localized(s.body, 500, 'service body') };
+      const price = optional(s.price, (p) => text(p, 40, 'service price'));
+      return { name: text(s.name, 80, 'service name'), ...(price && { price }), body: localized(s.body, 500, 'service body') };
     }),
     media: {
       portrait: own(PORTRAIT, 'portrait')(media.portrait),
@@ -103,19 +120,31 @@ function build(r: Record<string, unknown>): Profile {
       ...(media.idleVideo != null && { idleVideo: own(VIDEO, 'idleVideo')(media.idleVideo) }),
     },
   };
-  return bgTolerance === undefined ? profile : { ...profile, hologram: { bgTolerance } };
+  const open = optional(c.hours, hours);
+  return {
+    ...profile,
+    ...(open && { hours: open }),
+    ...(bgTolerance !== undefined && { hologram: { bgTolerance } }),
+  };
+}
+
+/** Checks a row without side effects: the Profile, or the name of the first field that is out of bounds. */
+export function validateProfile(row: unknown): { profile: Profile } | { invalid: string } {
+  try {
+    return { profile: build(obj(row, 'row')) };
+  } catch (err) {
+    if (!(err instanceof Invalid)) throw err;
+    return { invalid: err.message };
+  }
 }
 
 /** A database row as a Profile, or null (and the reason logged) when any field is out of bounds. */
 export function parseProfile(row: unknown): Profile | null {
-  try {
-    return build(obj(row, 'row'));
-  } catch (err) {
-    if (!(err instanceof Invalid)) throw err;
-    console.error(`[profile] rejected stored profile: invalid ${err.message}`);
-    Sentry.captureMessage(`Rejected stored profile: invalid ${err.message}`, 'warning'); // tampering or a Studio bug
-    return null;
-  }
+  const r = validateProfile(row);
+  if ('profile' in r) return r.profile;
+  console.error(`[profile] rejected stored profile: invalid ${r.invalid}`);
+  Sentry.captureMessage(`Rejected stored profile: invalid ${r.invalid}`, 'warning'); // tampering or a Studio bug
+  return null;
 }
 
 /** The inverse, for seeding the database from src/config. */

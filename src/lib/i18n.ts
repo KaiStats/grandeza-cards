@@ -22,6 +22,12 @@ export const UI = {
     language: 'Language',
     hologramLabel: (name: string) => `Holographic portrait of ${name}`,
     footer: 'Grandeza Cards',
+    hours: 'Hours',
+    openNow: 'Open now',
+    closedNow: 'Closed now',
+    closed: 'Closed',
+    days: ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'],
+    localTime: (place: string) => `${place} time`,
   },
   es: {
     saveContact: 'Guardar contacto',
@@ -42,6 +48,12 @@ export const UI = {
     language: 'Idioma',
     hologramLabel: (name: string) => `Retrato holográfico de ${name}`,
     footer: 'Grandeza Cards',
+    hours: 'Horario',
+    openNow: 'Abierto ahora',
+    closedNow: 'Cerrado ahora',
+    closed: 'Cerrado',
+    days: ['Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado', 'Domingo'],
+    localTime: (place: string) => `Hora de ${place}`,
   },
 } satisfies Record<Locale, Record<string, unknown>>;
 

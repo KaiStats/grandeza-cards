@@ -17,6 +17,7 @@ export async function proxy(req: NextRequest) {
 
 // shortcut: per-instance memory, 60 s, capped; move to a shared cache if tenants grow past thousands.
 const TTL = 60_000;
+const MISS_TTL = 10_000; // a newly published card is reachable within seconds
 const MAX = 1000;
 const seen = new Map<string, { ok: boolean; at: number }>();
 
@@ -25,7 +26,7 @@ async function exists(slug: string): Promise<boolean> {
   const d = db();
   if (!d) return Boolean(getProfile(slug));
   const hit = seen.get(slug);
-  if (hit && Date.now() - hit.at < TTL) return hit.ok;
+  if (hit && Date.now() - hit.at < (hit.ok ? TTL : MISS_TTL)) return hit.ok;
   try {
     const [row] = await rpc<unknown>(d, 'get_published_profile', { profile_slug: slug });
     const ok = Boolean(row && parseProfile(row));

@@ -47,7 +47,7 @@ Every feature lives **inside the card** (`/p/<slug>`). It is managed from the da
 | 7 | Instant appointment booking | High | 🟡 Book opens grandeza.io (Maya). Booking inside the card through Google Calendar, without double-booking on retries | Phase 4 |
 | 8 | Two-way contact exchange | High | ❌ Visitor shares their details with an explicit consent checkbox, rate-limited | Phase 2 (after Auth) |
 | 9 | Smart lead qualification | High | ❌ Rules first, then scoring from concierge conversations | Phase 4 |
-| 10 | Live business information | High | 🟡 Services shown. Hours and pricing need fields in Studio | Phase 2 |
+| 10 | Live business information | High | ✅ Services with optional prices, weekly hours with an open-now label in the business's time zone, all edited in Card Studio | Phase 2 |
 | 11 | Digital portfolio | High | ❌ Media table and storage, with files kept in each organization's own folder | Phase 2 |
 | 12 | CRM integration | High | ❌ Webhook adapter. HubSpot is connected in Claude, so it is the first target | Phase 4 |
 | 13 | Analytics dashboard | High | ❌ Records taps, scans, saves and bookings (`nfc_tap`, `qr_scan`, `contact_saved`…) | Phase 4 |
@@ -103,7 +103,7 @@ A phone screen shows a holographic *illusion* built from video, canvas and (late
 | §14–16 Public page, NFC/QR, vCard | ✅ built and tested in a simulated browser · ❌ two-way contact exchange · ❌ real-device test |
 | §17–18 Leads, booking | ❌ Phase 4 (Book links to grandeza.io / Maya today) |
 | §19 EN/ES | ✅ interface · Spanish copy awaits Kai's review |
-| §21–22 Studio + dashboard | ❌ Phase 2 |
+| §21–22 Studio + dashboard | 🟡 Card Studio v1 (edit, preview, publish) and Team done; uploads and analytics later |
 | §23 Analytics | ❌ Phase 4 |
 | §24, §26 Multi-tenant + database | 🟡 core schema + RLS done; auth, app wiring and remaining tables to come |
 | §27–28 Stripe, cost controls | ❌ Phase 2 / 4 |
