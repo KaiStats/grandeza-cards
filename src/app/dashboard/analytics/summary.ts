@@ -6,7 +6,7 @@ export const RANGES = [7, 30, 90] as const;
 export const ACTION_LABELS: [EventKind, string][] = [
   ['save_contact', 'Saved the contact'], ['call', 'Called'], ['text', 'Texted'], ['email', 'Emailed'],
   ['website', 'Opened the website'], ['book', 'Opened booking'], ['social', 'Opened a social profile'],
-  ['copy_link', 'Copied the link'], ['lead', 'Shared their details'],
+  ['copy_link', 'Copied the link'], ['lead', 'Shared their details'], ['promo', 'Opened the offer'],
 ];
 
 /** Totals and a gap-free daily series (UTC days, oldest first) for the dashboard. */

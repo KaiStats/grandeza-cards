@@ -1,7 +1,7 @@
 // Profile content written by tenants is untrusted. Everything the card renders as a link, a vCard
 // line or a file path passes through here; anything that doesn't fit is rejected, never repaired.
 import * as Sentry from '@sentry/nextjs';
-import type { Hours, Localized, Profile } from '@/config/profiles';
+import type { Hours, Localized, Profile, Promotion } from '@/config/profiles';
 import { isThemeId } from '@/config/themes';
 
 type Row = { slug: string; theme: string; content: Record<string, unknown> };
@@ -71,6 +71,28 @@ function hours(v: unknown): Hours {
   return { timeZone, week };
 }
 
+const DAY = /^\d{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\d|3[01])$/;
+const day = (what: string) => (v: unknown) =>
+  typeof v === 'string' && DAY.test(v) && !Number.isNaN(Date.parse(`${v}T00:00:00Z`)) && new Date(`${v}T00:00:00Z`).toISOString().startsWith(v) ? v : fail(what);
+
+function promotion(v: unknown): Promotion {
+  const p = obj(v, 'promotion');
+  const timeZone = typeof p.timeZone === 'string' && ZONES.has(p.timeZone) ? p.timeZone : fail('promotion time zone');
+  const starts = optional(p.starts, day('promotion dates'));
+  const ends = optional(p.ends, day('promotion dates'));
+  if (starts && ends && starts > ends) fail('promotion dates');
+  const body = optional(p.body, (b) => localized(b, 300, 'promotion body'));
+  const cta = optional(p.cta, (c) => {
+    const o = obj(c, 'promotion button');
+    return { label: localized(o.label, 40, 'promotion button'), url: httpsUrl(o.url, 'promotion link') };
+  });
+  return {
+    title: localized(p.title, 80, 'promotion title'),
+    ...(body && { body }), ...(cta && { cta }), ...(starts && { starts }), ...(ends && { ends }),
+    timeZone,
+  };
+}
+
 // Builds a fresh object field by field, so unknown keys (or __proto__ tricks) never reach the page.
 function build(r: Record<string, unknown>): Profile {
   const slug = typeof r.slug === 'string' && isSlug(r.slug) ? r.slug : fail('slug');
@@ -121,9 +143,11 @@ function build(r: Record<string, unknown>): Profile {
     },
   };
   const open = optional(c.hours, hours);
+  const promo = optional(c.promotion, promotion);
   return {
     ...profile,
     ...(open && { hours: open }),
+    ...(promo && { promotion: promo }),
     ...(bgTolerance !== undefined && { hologram: { bgTolerance } }),
   };
 }

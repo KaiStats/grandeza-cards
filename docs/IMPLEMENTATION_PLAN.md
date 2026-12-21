@@ -55,7 +55,7 @@ Every feature lives **inside the card** (`/p/<slug>`). It is managed from the da
 | 15 | AR placement | Medium | ❌ iOS Quick Look and Android Scene Viewer, supported assets only | Phase 6 |
 | 16 | Gyroscope parallax | Medium | ✅ Built 2026-12-21 (`hologram/tilt.ts`). Tilt shifts the layers by depth; Android starts at once, iOS asks on the first tap of the hologram, desktop follows the mouse; off under reduced motion. Not yet tried on a real phone | Done; needs device check |
 | 17 | Apple/Google Wallet | Medium | ❌ Apple needs a Developer account and a pass-signing certificate; Google needs an issuer account | Phase 5 |
-| 18 | Dynamic promotions | Medium | ❌ A promotion field with start and end dates, changed in Studio, with no card reprint | Phase 4 |
+| 18 | Dynamic promotions | Medium | ✅ Built 2026-12-21: one offer per card (headline, details, optional button) set in Studio with start/end days in the business's time zone; it appears and disappears by itself, and button clicks are counted. Not yet seen with a real offer on a card | Phase 4 |
 | 19 | AI follow-up | Medium | ❌ Only to visitors who consented, sent through Resend (grandeza.io is verified) | Phase 4 |
 | 20 | Team management | High | ✅ Built 2026-12-21: email-link sign-in (Supabase Auth), `/dashboard/team` (members, roles, remove/leave, pending invitations), invitation links accepted at `/invite/<token>` by the invited, confirmed address. Invitations are copied and sent by the owner; no email service yet. Not yet tried signed in end to end | Phase 2 · needs Kai's sign-in |
 

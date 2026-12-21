@@ -10,6 +10,16 @@ export type Localized = Record<Locale, string>;
 /** Opening hours: Monday..Sunday, each one [open, close] range in 24 h "HH:MM", or null when closed. */
 export type Hours = { timeZone: string; week: ([open: string, close: string] | null)[] };
 
+/** A time-boxed offer. Dates are inclusive "YYYY-MM-DD" days in `timeZone`; either may be open-ended. */
+export type Promotion = {
+  title: Localized;
+  body?: Localized;
+  cta?: { label: Localized; url: string };
+  starts?: string;
+  ends?: string;
+  timeZone: string;
+};
+
 export type Profile = {
   slug: string;
   theme: ThemeId;
@@ -30,6 +40,7 @@ export type Profile = {
   socials: { kind: 'linkedin' | 'x' | 'instagram'; url: string }[];
   services: { name: string; price?: string; body: Localized }[]; // price is shown as written, e.g. "From $1,500"
   hours?: Hours;
+  promotion?: Promotion;
   media: {
     portrait: string;    // hologram source + static fallback (in /public)
     vcardPhoto?: string; // small JPEG (≈320px) embedded in Save Contact (in /public)

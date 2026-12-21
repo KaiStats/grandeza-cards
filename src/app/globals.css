@@ -468,3 +468,11 @@ body { font-family: var(--font-sans), ui-sans-serif, system-ui, sans-serif; -web
 .table-view table { margin-top: 8px; border-collapse: collapse; }
 .table-view th, .table-view td { padding: 4px 16px 4px 0; text-align: left; font-variant-numeric: tabular-nums; }
 .table-view th { font-weight: 500; color: var(--gz-muted); }
+
+/* ── Promotion ────────────────────────────────────────── */
+.promo { display: grid; gap: 8px; margin-top: 40px; padding: 18px; border: 1px solid var(--gz-accent); border-radius: 14px; }
+.promo-label { font: 500 11px/1.4 var(--font-mono), monospace; letter-spacing: 0.22em; text-transform: uppercase; color: var(--gz-accent); }
+.promo h2 { font-size: 18px; font-weight: 500; }
+.promo p { font-size: 14px; line-height: 1.5; color: var(--gz-muted); text-wrap: pretty; }
+.promo .promo-ends { font-size: 12px; }
+.promo .btn { margin-top: 6px; }

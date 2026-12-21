@@ -85,6 +85,28 @@ export function Editor({ id, version, initial, themes, zones }: Props) {
       </fieldset>
 
       <fieldset>
+        <legend>Offer</legend>
+        <label className="check">
+          <input type="checkbox" name="promo.on" value="1" defaultChecked={Boolean(f['promo.on'])} /> Show an offer on the card
+        </label>
+        <p className="hint">It appears only between its start and end dates (both included), then disappears by itself.</p>
+        {pair('promo.title', 'Headline', 80)}
+        {pair('promo.body', 'Details (optional)', 300, true)}
+        {pair('promo.cta', 'Button label (optional)', 40)}
+        {text('promo.url', 'Button link', { max: 2048, hint: 'Where the button goes, e.g. your booking page.' })}
+        <div className="pair">
+          {text('promo.starts', 'Starts (optional)', { type: 'date', max: 10 })}
+          {text('promo.ends', 'Ends (optional)', { type: 'date', max: 10 })}
+        </div>
+        <div className="field">
+          <label htmlFor="promo.tz">Time zone for the dates</label>
+          <select id="promo.tz" name="promo.tz" defaultValue={f['promo.tz'] || f['hours.tz'] || 'America/Los_Angeles'}>
+            {zones.map((z) => <option key={z} value={z}>{z.replaceAll('_', ' ')}</option>)}
+          </select>
+        </div>
+      </fieldset>
+
+      <fieldset>
         <legend>Business hours</legend>
         <label className="check">
           <input type="checkbox" name="hours.on" value="1" defaultChecked={Boolean(f['hours.on'])} /> Show hours on the card

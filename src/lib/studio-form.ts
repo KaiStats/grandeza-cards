@@ -26,6 +26,20 @@ export function profileToFields(p: Profile): Fields {
     f[`service.${i}.en`] = s.body.en;
     f[`service.${i}.es`] = s.body.es === s.body.en ? '' : s.body.es;
   });
+  if (p.promotion) {
+    const pr = p.promotion;
+    f['promo.on'] = '1';
+    f['promo.title.en'] = pr.title.en;
+    f['promo.title.es'] = pr.title.es === pr.title.en ? '' : pr.title.es;
+    f['promo.body.en'] = pr.body?.en ?? '';
+    f['promo.body.es'] = pr.body && pr.body.es !== pr.body.en ? pr.body.es : '';
+    f['promo.cta.en'] = pr.cta?.label.en ?? '';
+    f['promo.cta.es'] = pr.cta && pr.cta.label.es !== pr.cta.label.en ? pr.cta.label.es : '';
+    f['promo.url'] = pr.cta?.url ?? '';
+    f['promo.starts'] = pr.starts ?? '';
+    f['promo.ends'] = pr.ends ?? '';
+    f['promo.tz'] = pr.timeZone;
+  }
   if (p.hours) {
     f['hours.on'] = '1';
     f['hours.tz'] = p.hours.timeZone;
@@ -81,6 +95,18 @@ export function fieldsToDraft(f: Fields, stored: Record<string, unknown>): Draft
       }),
     };
   }
+  if (f['promo.on']) {
+    const url = normalizeUrl(g('promo.url'));
+    const cta = g('promo.cta.en') || url ? { label: loc('promo.cta'), url } : undefined;
+    content.promotion = {
+      title: loc('promo.title'),
+      ...(g('promo.body.en') && { body: loc('promo.body') }),
+      ...(cta && { cta }),
+      ...(g('promo.starts') && { starts: g('promo.starts') }),
+      ...(g('promo.ends') && { ends: g('promo.ends') }),
+      timeZone: g('promo.tz') || g('hours.tz'),
+    };
+  }
   return { theme: g('theme'), content };
 }
 
@@ -104,6 +130,13 @@ const MESSAGES: Record<string, string> = {
   'service price': 'Prices are 40 characters max.',
   services: 'Up to 12 services.',
   'time zone': 'Pick a time zone for your hours.',
+  'promotion': 'Check the offer fields.',
+  'promotion title': 'The offer needs a headline in English (80 characters max).',
+  'promotion body': 'The offer details are 300 characters max.',
+  'promotion button': 'The offer button needs a label in English (40 characters max) and a link.',
+  'promotion link': 'The offer link must be an https:// link.',
+  'promotion dates': 'The offer’s start date must be on or before its end date.',
+  'promotion time zone': 'Pick a time zone for the offer dates.',
   hours: 'Each open day needs an opening time before its closing time, and at least one day must be open.',
 };
 export const messageFor = (field: string) => MESSAGES[field] ?? `Check the ${field} field.`;

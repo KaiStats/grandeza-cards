@@ -140,3 +140,33 @@ test('hours times must be strings, not arrays that stringify like times', () => 
   const week = [[['09:00'], ['17:00']], null, null, null, null, null, null];
   expect(parseProfile(withContent({ hours: { timeZone: 'UTC', week } }))).toBeNull();
 });
+
+describe('promotions', async () => {
+  const { promotionActive } = await import('@/lib/promotion');
+  const { fieldsToDraft, profileToFields } = await import('@/lib/studio-form');
+  const { validateProfile } = await import('@/lib/profile-schema');
+  const promo = { title: { en: 'Free scan this week' }, starts: '2026-12-21', ends: '2026-12-27', timeZone: 'America/Los_Angeles',
+    cta: { label: { en: 'Book it' }, url: 'https://grandeza.io' } };
+
+  test('a valid offer round-trips through the schema and the editor', () => {
+    const p = parseProfile(withContent({ promotion: promo }))!;
+    expect(p.promotion).toEqual({ ...promo, title: { en: 'Free scan this week', es: 'Free scan this week' }, cta: { label: { en: 'Book it', es: 'Book it' }, url: 'https://grandeza.io' } });
+    expect(validateProfile({ slug: p.slug, ...fieldsToDraft(profileToFields(p), row.content) })).toEqual({ profile: p });
+  });
+
+  test('refuses impossible or reversed dates, unsafe links and unknown zones', () => {
+    for (const bad of [{ starts: '2026-02-30' }, { ends: '2026-13-01' }, { starts: '2026-12-28' }, { timeZone: 'Moon/Base' },
+      { cta: { label: { en: 'Go' }, url: 'javascript:alert(1)' } }, { cta: { label: { en: 'Go' } } }, { title: { en: 'x'.repeat(81) } }]) {
+      expect(parseProfile(withContent({ promotion: { ...promo, ...bad } }))).toBeNull();
+    }
+  });
+
+  test('runs on its start and end days in the business time zone, not UTC', () => {
+    const running = parseProfile(withContent({ promotion: promo }))!.promotion!;
+    expect(promotionActive(running, new Date('2026-12-21T08:30:00Z'))).toBe(true); // 00:30 Dec 21 in LA
+    expect(promotionActive(running, new Date('2026-12-21T07:30:00Z'))).toBe(false); // 23:30 Dec 20 in LA
+    expect(promotionActive(running, new Date('2026-12-28T07:59:00Z'))).toBe(true); // 23:59 Dec 27 in LA
+    expect(promotionActive(running, new Date('2026-12-28T08:00:00Z'))).toBe(false);
+    expect(promotionActive({ title: running.title, timeZone: 'UTC' }, new Date())).toBe(true); // open-ended
+  });
+});

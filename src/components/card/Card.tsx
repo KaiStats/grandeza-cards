@@ -8,6 +8,7 @@ import { Hologram, type HologramHandle } from '@/components/hologram/Hologram';
 import { Hours } from './Hours';
 import { Icon, type IconName } from './icons';
 import { LeadForm } from './LeadForm';
+import { Promotion } from './Promotion';
 import { fullName, type Locale, type Profile } from '@/config/profiles';
 import { isThemeId, THEMES, type ThemeId } from '@/config/themes';
 import { track, type EventKind } from '@/lib/events';
@@ -153,6 +154,8 @@ export function Card({ profile, live = false }: { profile: Profile; live?: boole
             </ul>
           )}
         </nav>
+
+        {profile.promotion && <Promotion promotion={profile.promotion} t={t} lang={lang} onCta={count('promo')} />}
 
         {profile.services.length > 0 && (
           <section className="services" aria-labelledby="gz-services">

@@ -1,7 +1,7 @@
 // Card analytics events. Counting only: no identifiers ever leave the browser.
 import { leadSource } from './lead';
 
-export const EVENT_KINDS = ['view', 'save_contact', 'call', 'text', 'email', 'website', 'book', 'social', 'copy_link', 'lead'] as const;
+export const EVENT_KINDS = ['view', 'save_contact', 'call', 'text', 'email', 'website', 'book', 'social', 'copy_link', 'lead', 'promo'] as const;
 export type EventKind = (typeof EVENT_KINDS)[number];
 export const isEventKind = (v: unknown): v is EventKind => EVENT_KINDS.includes(v as EventKind);
 
