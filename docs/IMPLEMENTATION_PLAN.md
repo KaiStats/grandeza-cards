@@ -53,7 +53,7 @@ Every feature lives **inside the card** (`/p/<slug>`). It is managed from the da
 | 13 | Analytics dashboard | High | ❌ Records taps, scans, saves and bookings (`nfc_tap`, `qr_scan`, `contact_saved`…) | Phase 4 |
 | 14 | 3D product showcase | Medium | ❌ Needs GLB product models; loaded only when the visitor opens it | Phase 6 |
 | 15 | AR placement | Medium | ❌ iOS Quick Look and Android Scene Viewer, supported assets only | Phase 6 |
-| 16 | Gyroscope parallax | Medium | ❌ Small job. iOS asks for permission when the visitor taps; respects reduced motion | Next small win |
+| 16 | Gyroscope parallax | Medium | ✅ Built 2026-12-21 (`hologram/tilt.ts`). Tilt shifts the layers by depth; Android starts at once, iOS asks on the first tap of the hologram, desktop follows the mouse; off under reduced motion. Not yet tried on a real phone | Done; needs device check |
 | 17 | Apple/Google Wallet | Medium | ❌ Apple needs a Developer account and a pass-signing certificate; Google needs an issuer account | Phase 5 |
 | 18 | Dynamic promotions | Medium | ❌ A promotion field with start and end dates, changed in Studio, with no card reprint | Phase 4 |
 | 19 | AI follow-up | Medium | ❌ Only to visitors who consented, sent through Resend (grandeza.io is verified) | Phase 4 |

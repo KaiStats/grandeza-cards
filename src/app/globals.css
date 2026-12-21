@@ -69,10 +69,16 @@ body { font-family: var(--font-sans), ui-sans-serif, system-ui, sans-serif; -web
 /* ── Hologram stage (layers, back to front) ───────────── */
 .hero { position: relative; height: clamp(360px, 56svh, 640px); }
 .holo-stage { position: absolute; inset: 0; overflow: hidden; }
+/* Tilt parallax: nearer layers move further. --tilt-x/y come from tilt.ts; `transform` stacks on each layer's own translate/scale. */
+.holo-stage > * { transform: translate3d(calc(var(--tilt-x, 0) * var(--depth, 0) * 1px), calc(var(--tilt-y, 0) * var(--depth, 0) * 1px), 0); }
+.holo-env { --depth: -6; }
+.holo-beam { --depth: 8; }
+.holo-plate { --depth: 10; }
+.holo-canvas, .holo-scan, .holo-fallback { --depth: 14; }
 
 .holo-env {
   position: absolute;
-  inset: 0;
+  inset: -8px; /* overscan so parallax never shows an edge */
   background:
     radial-gradient(58% 34% at 50% 88%, color-mix(in oklab, var(--gz-holo) 14%, transparent), transparent 72%),
     radial-gradient(90% 60% at 50% -10%, color-mix(in oklab, var(--gz-text) 5%, transparent), transparent 70%),
@@ -328,6 +334,7 @@ body { font-family: var(--font-sans), ui-sans-serif, system-ui, sans-serif; -web
 
 @media (prefers-reduced-motion: reduce) {
   .holo-stage *, .holo-stage *::before { transition: none !important; animation: none !important; }
+  .holo-stage > * { transform: none; }
 }
 
 /* ── Demo index ───────────────────────────────────────── */

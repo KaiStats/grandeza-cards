@@ -7,6 +7,7 @@
 
 import { useEffect, useImperativeHandle, useRef, useState, type Ref } from 'react';
 import { createHologram, type HologramEngine } from './engine';
+import { startParallax } from './tilt';
 import type { Theme } from '@/config/themes';
 
 const look = (t: Theme) => ({ holo: t.colors.holo, ...t.hologram, grade: t.grade });
@@ -36,6 +37,7 @@ const sleep = (ms: number, signal: AbortSignal) =>
 const seenKey = (k: string) => `gz:intro:${k}`;
 
 export function Hologram({ portrait, idleVideo, label, theme, introKey, bgTolerance, ref }: Props) {
+  const stageRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const engine = useRef<HologramEngine | null>(null);
   const ready = useRef<Promise<HTMLImageElement> | null>(null);
@@ -117,6 +119,12 @@ export function Hologram({ portrait, idleVideo, label, theme, introKey, bgTolera
     engine.current?.setLook(look(theme));
   }, [theme]);
 
+  // Tilt parallax is decoration: reduced motion keeps the stage still.
+  useEffect(() => {
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    return startParallax(stageRef.current!);
+  }, []);
+
   // Once the intro has landed, the still comes alive with the idle loop. Reduced motion and
   // Data Saver keep the still; a clip that can't play leaves the still in place.
   useEffect(() => {
@@ -136,7 +144,7 @@ export function Hologram({ portrait, idleVideo, label, theme, introKey, bgTolera
   }, [phase, idleVideo]);
 
   return (
-    <div className="holo-stage" data-phase={phase}>
+    <div ref={stageRef} className="holo-stage" data-phase={phase}>
       <div className="holo-env" aria-hidden="true" />
       <div className="holo-beam" aria-hidden="true" />
       <svg className="holo-plate" viewBox="0 0 400 120" aria-hidden="true">
