@@ -1,4 +1,4 @@
-// Read-only calls to the two public RPCs, as an anonymous visitor (publishable key, RLS enforced).
+// Calls to the public RPCs, as an anonymous visitor (publishable key, RLS enforced).
 // No Supabase env → null, and callers fall back to the in-repo profiles in src/config.
 
 export type Db = { url: string; key: string };
@@ -24,4 +24,29 @@ export async function rpc<T>(d: Db, fn: 'get_published_profile' | 'resolve_card'
   const rows: unknown = await res.json();
   if (!Array.isArray(rows)) throw new Error(`[supabase] ${fn} returned a non-array`);
   return rows as T[];
+}
+
+/** A public RPC that returns nothing. Failures carry Postgres's error code (e.g. 54000), never the body text. */
+export class RpcError extends Error {
+  constructor(readonly fn: string, readonly status: number, readonly code: string) {
+    super(`[supabase] ${fn} answered ${status} (${code})`);
+  }
+}
+
+/** The key that proves a write comes from this server, not from someone holding the public key. */
+export const serverKey = () => process.env.CARD_SERVER_KEY || null;
+
+export async function call(d: Db, fn: 'submit_lead' | 'record_event', args: Record<string, string | null>): Promise<void> {
+  const key = serverKey();
+  if (!key) throw new Error('CARD_SERVER_KEY is not set');
+  const res = await fetch(`${d.url}/rest/v1/rpc/${fn}`, {
+    method: 'POST',
+    headers: { apikey: d.key, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ server_key: key, ...args }),
+    signal: AbortSignal.timeout(5000),
+  });
+  if (res.ok) return;
+  const body: unknown = await res.json().catch(() => null);
+  const code = body && typeof body === 'object' && 'code' in body ? String(body.code) : '';
+  throw new RpcError(fn, res.status, code);
 }

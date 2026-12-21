@@ -7,8 +7,10 @@ import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { Hologram, type HologramHandle } from '@/components/hologram/Hologram';
 import { Hours } from './Hours';
 import { Icon, type IconName } from './icons';
+import { LeadForm } from './LeadForm';
 import { fullName, type Locale, type Profile } from '@/config/profiles';
 import { isThemeId, THEMES, type ThemeId } from '@/config/themes';
+import { track, type EventKind } from '@/lib/events';
 import { LOCALES, UI } from '@/lib/i18n';
 
 const LANG_KEY = 'gz:lang';
@@ -39,7 +41,8 @@ const queryTheme = () => {
   return isThemeId(requested) ? requested : null;
 };
 
-export function Card({ profile }: { profile: Profile }) {
+/** `live`: the public card (counts visits, takes details). Off in Studio previews and without a database. */
+export function Card({ profile, live = false }: { profile: Profile; live?: boolean }) {
   const lang = useSyncExternalStore(langStore.subscribe, getLang, () => 'en' as Locale);
   const themeId: ThemeId = useSyncExternalStore(noSubscribe, queryTheme, () => null) ?? profile.theme;
   const [copied, setCopied] = useState(false);
@@ -48,6 +51,14 @@ export function Card({ profile }: { profile: Profile }) {
   const theme = THEMES[themeId];
   const name = fullName(profile);
   const { contact } = profile;
+
+  const counted = useRef(false);
+  useEffect(() => {
+    if (!live || counted.current) return;
+    counted.current = true;
+    track(profile.slug, 'view');
+  }, [live, profile.slug]);
+  const count = (kind: EventKind) => () => { if (live) track(profile.slug, kind); };
 
   useEffect(() => {
     document.documentElement.lang = lang;
@@ -58,19 +69,20 @@ export function Card({ profile }: { profile: Profile }) {
     try {
       await navigator.clipboard.writeText(`${location.origin}/p/${profile.slug}`);
       setCopied(true);
+      count('copy_link')();
       setTimeout(() => setCopied(false), 2200);
     } catch (err) {
       console.error('[card] copy failed', err);
     }
   }
 
-  type Action = { icon: IconName; label: string; href: string; external?: boolean };
+  type Action = { icon: IconName; label: string; href: string; external?: boolean; kind: EventKind };
   const sms = contact.sms ?? contact.phone;
   const secondary = [
-    contact.phone ? { icon: 'call', label: t.call, href: `tel:${contact.phone}` } : null,
-    sms ? { icon: 'text', label: t.text, href: `sms:${sms}` } : null,
-    contact.email ? { icon: 'email', label: t.email, href: `mailto:${contact.email}` } : null,
-    contact.website ? { icon: 'website', label: t.website, href: contact.website, external: true } : null,
+    contact.phone ? { icon: 'call', label: t.call, href: `tel:${contact.phone}`, kind: 'call' } : null,
+    sms ? { icon: 'text', label: t.text, href: `sms:${sms}`, kind: 'text' } : null,
+    contact.email ? { icon: 'email', label: t.email, href: `mailto:${contact.email}`, kind: 'email' } : null,
+    contact.website ? { icon: 'website', label: t.website, href: contact.website, external: true, kind: 'website' } : null,
   ].filter((a): a is Action => a !== null);
 
   return (
@@ -107,12 +119,12 @@ export function Card({ profile }: { profile: Profile }) {
         </section>
 
         <nav className="actions" aria-label={t.saveContact}>
-          <a className="btn primary" href={`/p/${profile.slug}/vcard`} download={`${profile.slug}.vcf`}>
+          <a className="btn primary" href={`/p/${profile.slug}/vcard`} download={`${profile.slug}.vcf`} onClick={count('save_contact')}>
             <Icon name="contact" />
             {t.saveContact}
           </a>
           {contact.bookingUrl && (
-            <a className="btn" href={contact.bookingUrl} target="_blank" rel="noopener noreferrer">
+            <a className="btn" href={contact.bookingUrl} target="_blank" rel="noopener noreferrer" onClick={count('book')}>
               <Icon name="book" />
               {t.book}
             </a>
@@ -121,7 +133,7 @@ export function Card({ profile }: { profile: Profile }) {
             <ul className="quick" data-count={secondary.length}>
               {secondary.map((a) => (
                 <li key={a.icon}>
-                  <a href={a.href} {...(a.external && { target: '_blank', rel: 'noopener noreferrer' })}>
+                  <a href={a.href} onClick={count(a.kind)} {...(a.external && { target: '_blank', rel: 'noopener noreferrer' })}>
                     <Icon name={a.icon} />
                     <span>{a.label}</span>
                   </a>
@@ -133,7 +145,7 @@ export function Card({ profile }: { profile: Profile }) {
             <ul className="socials">
               {profile.socials.map((s) => (
                 <li key={s.kind}>
-                  <a href={s.url} target="_blank" rel="noopener noreferrer" aria-label={s.kind}>
+                  <a href={s.url} target="_blank" rel="noopener noreferrer" aria-label={s.kind} onClick={count('social')}>
                     <Icon name={s.kind} />
                   </a>
                 </li>
@@ -158,6 +170,8 @@ export function Card({ profile }: { profile: Profile }) {
             </ol>
           </section>
         )}
+
+        {live && <LeadForm slug={profile.slug} company={profile.company} name={profile.firstName} t={t} lang={lang} />}
 
         {profile.hours && <Hours hours={profile.hours} t={t} lang={lang} />}
 

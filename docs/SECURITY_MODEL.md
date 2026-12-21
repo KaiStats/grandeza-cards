@@ -42,6 +42,13 @@ Supabase advisors on the live project (2026-12-18): trigger functions were calla
 - Publish only applies if the row is unchanged since it was read, so a concurrent save is never silently dropped. Draft and content are capped at 64 KB in the database.
 - An independent review found 0 critical, 0 high, 2 medium (a time zone unknown to an old browser could take the card down; discarded text came back on the next save) and 5 low (slug override inside a draft, array-valued hours, character vs byte size check, 60 s proxy miss cache, publish racing a save). All are fixed.
 
+## Contact exchange and analytics (2026-12-21)
+- Visitors write only through `submit_lead()` and `record_event()`, and both require `CARD_SERVER_KEY`, which only the app server holds (the database keeps its SHA-256 in `private.server_keys`). The public key alone gets 401. Production must set `CARD_SERVER_KEY` and store its hash; without it the card hides the form and counts nothing.
+- The server action checks input, a honeypot and a per-IP limit (IP from the platform's own header). The database words the consent itself from the card's company name and keeps it with the lead; after arrival only `status` can change. Past 60 leads an hour per organization new ones are held for review; past 600 the function refuses, to cap storage.
+- Leads: owners, admins and sales read and update status; owners and admins erase (the audit log keeps ids only, so erasure removes the personal data). CSV cells that could run as formulas are prefixed; E.164 phones are left intact.
+- Analytics stores kind, source and the hour only: no IP, user agent, cookie or visitor id. The beacon endpoint refuses other origins.
+- An independent review found 0 critical, 1 high (anyone with the public key could fill an organization's hourly cap and lock real leads out), 3 medium (consent evidence without a server gate, CSV mangling phones, spoofable IP header) and 3 low (bidi marks through the direct RPC, a second message dropped as a duplicate, a racy cap). All fixed and tested. Still open: Turnstile on the form, and a shared rate-limit store.
+
 ## Rendering stored profiles (`src/lib/profile-schema.ts`, `tests/unit/profile-schema.test.ts`)
 Profile `content` is written by tenants, so the app treats it as hostile. Every row is rebuilt field by field before rendering, and any invalid field rejects the whole profile (the page answers 404 and the reason is logged):
 - Links must start with `https://`, parse as a URL, carry no credentials and be at most 2048 characters, so `javascript:` and `data:` are rejected.

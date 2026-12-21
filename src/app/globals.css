@@ -422,3 +422,49 @@ body { font-family: var(--font-sans), ui-sans-serif, system-ui, sans-serif; -web
 .save-bar { position: sticky; bottom: 0; display: grid; gap: 10px; padding: 16px 0 calc(env(safe-area-inset-bottom) + 16px); background: var(--gz-bg); border-top: 1px solid var(--gz-line); }
 .publish { display: flex; flex-wrap: wrap; align-items: center; gap: 16px; margin-top: 20px; }
 .preview-banner { position: sticky; top: 0; z-index: 10; padding: 10px 16px; text-align: center; font-size: 13px; background: var(--gz-accent); color: var(--gz-on-accent); }
+
+/* ── Contact exchange ─────────────────────────────────── */
+.exchange { margin-top: 40px; }
+.exchange h2 { font: 500 11px/1.4 var(--font-mono), monospace; letter-spacing: 0.22em; text-transform: uppercase; color: var(--gz-muted); }
+.exchange summary { list-style: none; cursor: pointer; width: 100%; }
+.exchange summary::-webkit-details-marker { display: none; }
+.exchange summary span { font: inherit; letter-spacing: normal; text-transform: none; color: inherit; }
+.lead-form { display: grid; gap: 14px; margin-top: 18px; }
+.lead-form .check { align-items: flex-start; font-size: 13px; line-height: 1.45; }
+.lead-form .check input { flex: none; margin-top: 2px; }
+.trap { position: absolute; left: -10000px; width: 1px; height: 1px; overflow: hidden; }
+
+/* ── Lead inbox ───────────────────────────────────────── */
+.tabs { display: flex; flex-wrap: wrap; gap: 6px 16px; margin-top: 20px; font-size: 14px; }
+.tabs a { color: var(--gz-muted); padding: 8px 0; }
+.tabs a[aria-current='page'] { color: var(--gz-text); text-decoration: underline; text-underline-offset: 4px; }
+.leads { display: grid; margin-top: 16px; }
+.leads > li { display: grid; gap: 8px; padding: 18px 0; border-top: 1px solid var(--gz-line); }
+.leads > li:last-child { border-bottom: 1px solid var(--gz-line); }
+.lead-head small { display: block; margin-top: 2px; font-size: 12px; color: var(--gz-muted); }
+.lead-links { display: flex; flex-wrap: wrap; gap: 4px 16px; font-size: 14px; }
+.lead-links a, .lede a { color: var(--gz-text); text-decoration: underline; text-underline-offset: 3px; }
+.lead-message { font-size: 14px; line-height: 1.5; color: var(--gz-muted); white-space: pre-wrap; overflow-wrap: anywhere; }
+.consent summary { cursor: pointer; font-size: 12px; color: var(--gz-muted); }
+.consent p { margin-top: 6px; font-size: 12px; color: var(--gz-muted); }
+.leads select { min-height: 44px; padding: 8px 10px; border: 1px solid var(--gz-line); border-radius: 10px; background: var(--gz-surface); color: var(--gz-text); font: inherit; }
+.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+
+/* ── Analytics ────────────────────────────────────────── */
+.tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 12px; margin-top: 24px; }
+.tile { display: grid; gap: 4px; padding: 16px; border: 1px solid var(--gz-line); border-radius: 12px; font-size: 13px; color: var(--gz-muted); }
+.tile-n { font-size: 28px; font-weight: 500; color: var(--gz-text); font-variant-numeric: tabular-nums; }
+.chart, .section-label { margin-top: 32px; }
+.chart h2, .section-label { font: 500 11px/1.4 var(--font-mono), monospace; letter-spacing: 0.22em; text-transform: uppercase; color: var(--gz-muted); }
+.bars { display: grid; gap: 2px; align-items: end; height: 140px; margin-top: 14px; border-bottom: 1px solid var(--gz-line); }
+.bars li { position: relative; display: flex; align-items: flex-end; height: 100%; outline-offset: 2px; }
+.bar { width: 100%; min-height: 0; border-radius: 4px 4px 0 0; background: var(--gz-accent); }
+.bars li:hover .bar, .bars li:focus-visible .bar { opacity: 0.8; }
+.tip { position: absolute; bottom: calc(100% + 6px); left: 50%; transform: translateX(-50%); z-index: 1; display: none; padding: 4px 8px; border: 1px solid var(--gz-line); border-radius: 6px; background: var(--gz-surface); color: var(--gz-text); font-size: 12px; white-space: nowrap; pointer-events: none; }
+.bars li:hover .tip, .bars li:focus-visible .tip { display: block; }
+.axis { display: flex; justify-content: space-between; margin-top: 6px; font-size: 11px; color: var(--gz-muted); }
+.table-view { margin-top: 10px; font-size: 13px; }
+.table-view summary { cursor: pointer; color: var(--gz-muted); }
+.table-view table { margin-top: 8px; border-collapse: collapse; }
+.table-view th, .table-view td { padding: 4px 16px 4px 0; text-align: left; font-variant-numeric: tabular-nums; }
+.table-view th { font-weight: 500; color: var(--gz-muted); }

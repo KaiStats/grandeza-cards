@@ -45,12 +45,12 @@ Every feature lives **inside the card** (`/p/<slug>`). It is managed from the da
 | 5 | Digital twin voice | High | ❌ Needs Kai's recording and a signed consent record (`consent_records.kind = 'voice_clone'` exists) | Phase 5 |
 | 6 | Multilingual greetings | High | 🟡 EN/ES interface done. A pre-recorded greeting of about 10 s, played only when the visitor taps, is separate from real-time lip-sync (which is far costlier) | Phase 5 |
 | 7 | Instant appointment booking | High | 🟡 Book opens grandeza.io (Maya). Booking inside the card through Google Calendar, without double-booking on retries | Phase 4 |
-| 8 | Two-way contact exchange | High | ❌ Visitor shares their details with an explicit consent checkbox, rate-limited | Phase 2 (after Auth) |
+| 8 | Two-way contact exchange | High | ✅ Built 2026-12-21: “Share your details” on the card (name, email or phone, optional company and message, explicit consent the database words itself). Lands in `/dashboard/leads` with status, erase and CSV export. Writes only through our server (server key); floods are held, not refused. Turnstile still to add | Phase 2 |
 | 9 | Smart lead qualification | High | ❌ Rules first, then scoring from concierge conversations | Phase 4 |
 | 10 | Live business information | High | ✅ Services with optional prices, weekly hours with an open-now label in the business's time zone, all edited in Card Studio | Phase 2 |
 | 11 | Digital portfolio | High | ❌ Media table and storage, with files kept in each organization's own folder | Phase 2 |
-| 12 | CRM integration | High | ❌ Webhook adapter. HubSpot is connected in Claude, so it is the first target | Phase 4 |
-| 13 | Analytics dashboard | High | ❌ Records taps, scans, saves and bookings (`nfc_tap`, `qr_scan`, `contact_saved`…) | Phase 4 |
+| 12 | CRM integration | High | 🟡 Lead inbox and CSV export done. Webhook adapter to HubSpot next | Phase 4 |
+| 13 | Analytics dashboard | High | ✅ Built 2026-12-21: opens split by NFC tap, QR scan and link, plus saves, calls, texts, emails, website, booking, socials, copied links and leads. Cookieless, no IP or visitor id, hour precision, Global Privacy Control respected. `/dashboard/analytics` for every member | Phase 4 |
 | 14 | 3D product showcase | Medium | ❌ Needs GLB product models; loaded only when the visitor opens it | Phase 6 |
 | 15 | AR placement | Medium | ❌ iOS Quick Look and Android Scene Viewer, supported assets only | Phase 6 |
 | 16 | Gyroscope parallax | Medium | ✅ Built 2026-12-21 (`hologram/tilt.ts`). Tilt shifts the layers by depth; Android starts at once, iOS asks on the first tap of the hologram, desktop follows the mouse; off under reduced motion. Not yet tried on a real phone | Done; needs device check |

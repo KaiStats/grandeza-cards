@@ -6,5 +6,5 @@ import { qrResponse } from '@/lib/qr';
 export async function GET(req: Request, ctx: RouteContext<'/n/[token]/qr'>) {
   const { token } = await ctx.params;
   if ((await loadCard(token)).kind === 'unknown') return new Response('Card not found.', { status: 404 });
-  return qrResponse(req, `/n/${token}`);
+  return qrResponse(req, `/n/${token}?via=qr`);
 }

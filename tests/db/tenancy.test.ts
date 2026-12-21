@@ -53,6 +53,7 @@ let draftB = '';
 beforeAll(async () => {
   await db.exec(SUPABASE_SHIM);
   for (const f of readdirSync(MIGRATIONS).sort()) await db.exec(readFileSync(path.join(MIGRATIONS, f), 'utf8'));
+  await db.exec(`insert into private.server_keys values ('app', sha256(convert_to('test-server-key', 'UTF8')))`);
   await db.exec(`insert into auth.users (id, email, email_confirmed_at) values ${Object.entries(U).map(([n, id]) => `('${id}', '${n}@example.com', ${n === 'fay' ? 'null' : 'now()'})`).join(',')}`);
 
   await as('ana');
@@ -352,6 +353,144 @@ describe('studio drafts', () => {
     await expect(db.query(`update public.digital_profiles set draft = $2::jsonb where id = $1`, [pubA, big])).rejects.toThrow(/check constraint/);
     await expect(db.query(`update public.digital_profiles set content = $2::jsonb where id = $1`, [pubA, big])).rejects.toThrow(/check constraint/);
     await db.query(`update public.digital_profiles set draft = null where id = $1`, [pubA]);
+  });
+});
+
+describe('contact exchange (leads)', () => {
+  const submit = (slug: string, email: string | null, phone: string | null = null, extra: Partial<Record<'name' | 'message' | 'source' | 'lang', string>> = {}) =>
+    db.query(`select public.submit_lead('test-server-key', $1, $2, $3, $4, null, $5, $6, $7)`,
+      [slug, extra.name ?? 'Visitor', email, phone, extra.message ?? null, extra.source ?? 'nfc', extra.lang ?? 'en']);
+
+  test('a visitor can leave details on a published card, never on a draft', async () => {
+    await as('anon');
+    await submit('kai', 'Lead@Example.com');
+    await expect(submit('kai-draft', 'x@example.com')).rejects.toThrow(/not accepting/);
+    await expect(submit('nobody', 'x@example.com')).rejects.toThrow(/not accepting/);
+    await expect(db.query(`select * from public.leads`)).rejects.toThrow(/permission denied/);
+    await expect(db.query(`insert into public.leads (organization_id, profile_id, name, email, consent_statement) values ($1, $2, 'x', 'x@example.com', 'forged')`, [orgA, pubA])).rejects.toThrow(/permission denied/);
+  });
+
+  test('the consent wording is written by the database, and duplicates are one lead', async () => {
+    await as('anon');
+    await submit('kai', 'lead@example.com'); // same person again within 10 minutes
+    await submit('kai', null, '+17025550100', { lang: 'es', source: 'qr' });
+    await as('ana');
+    const rows = (await db.query<{ email: string; consent_statement: string; source: string }>(
+      `select email, consent_statement, source from public.leads where organization_id = $1 order by created_at`, [orgA])).rows;
+    expect(rows).toHaveLength(2);
+    expect(rows[0]).toMatchObject({ email: 'lead@example.com', source: 'nfc' });
+    expect(rows[0].consent_statement).toMatch(/^I agree that this business may contact me/);
+    expect(rows[1].consent_statement).toMatch(/^Acepto que/);
+  });
+
+  test('bad input is refused by the table itself', async () => {
+    await as('anon');
+    await expect(submit('kai', null, null)).rejects.toThrow(/check constraint/);
+    await expect(submit('kai', 'not-an-email')).rejects.toThrow(/check constraint/);
+    await expect(submit('kai', null, '702-555-0100')).rejects.toThrow(/check constraint/);
+    await expect(submit('kai', 'a@example.com', null, { name: 'x\u0007' })).rejects.toThrow(/check constraint/);
+    await expect(submit('kai', 'a@example.com', null, { source: 'evil' })).rejects.toThrow(/check constraint/);
+    await expect(submit('kai', 'a@example.com', null, { message: 'm'.repeat(1001) })).rejects.toThrow(/check constraint/);
+  });
+
+  test('only owners, admins and sales see leads; only the status can change', async () => {
+    for (const who of ['ben', 'cal', 'eve'] as const) {
+      await as(who);
+      expect(await count(`select id from public.leads`)).toBe(0);
+      expect((await db.query(`update public.leads set status = 'closed'`)).affectedRows).toBe(0);
+    }
+    await as('ana');
+    expect((await db.query(`update public.leads set status = 'contacted' where email = 'lead@example.com'`)).affectedRows).toBe(1);
+    await expect(db.query(`update public.leads set name = 'Changed'`)).rejects.toThrow(/permission denied/);
+    await db.exec('reset role');
+    await expect(db.query(`update public.leads set consent_statement = 'rewritten'`)).rejects.toThrow(/only a lead/);
+  });
+
+  test('admins can erase a lead (right to be forgotten); others cannot', async () => {
+    await as('ben');
+    expect((await db.query(`delete from public.leads`)).affectedRows).toBe(0);
+    await as('ana');
+    expect((await db.query(`delete from public.leads where phone = '+17025550100'`)).affectedRows).toBe(1);
+  });
+
+  test('only our server can submit or count: the public key alone is refused', async () => {
+    await as('anon');
+    await expect(db.query(`select public.submit_lead('guess', 'kai', 'x', 'x@example.com', null, null, null, 'nfc', 'en')`)).rejects.toThrow(/not allowed/);
+    await expect(db.query(`select public.submit_lead(null, 'kai', 'x', 'x@example.com', null, null, null, 'nfc', 'en')`)).rejects.toThrow(/not allowed/);
+    await expect(db.query(`select public.record_event('guess', 'kai', 'view', 'nfc')`)).rejects.toThrow(/not allowed/);
+    await expect(db.query(`select * from private.server_keys`)).rejects.toThrow(/permission denied/);
+    await expect(db.query(`select private.server_key_ok('test-server-key')`)).rejects.toThrow(/permission denied/);
+  });
+
+  test('a new message from the same person is kept; hidden direction marks are refused', async () => {
+    await as('anon');
+    await submit('kai', 'again@example.com', null, { message: 'first' });
+    await submit('kai', 'again@example.com', null, { message: 'second' });
+    await expect(submit('kai', 'bidi@example.com', null, { name: 'Ana\u202eevil' })).rejects.toThrow(/check constraint/);
+    await as('ana');
+    expect(await count(`select id from public.leads where email = 'again@example.com'`)).toBe(2);
+  });
+
+  test('a flood is held for review instead of locking real leads out', async () => {
+    await db.exec('reset role');
+    await db.exec(`delete from public.leads`);
+    await db.query(`insert into public.leads (organization_id, profile_id, name, email, consent_statement)
+      select $1, $2, 'Bulk', 'bulk' || g || '@example.com', 'seed' from generate_series(1, 60) g`, [orgA, pubA]);
+    await as('anon');
+    await submit('kai', 'real@example.com');
+    await as('ana');
+    expect((await one<{ status: string }>(`select status from public.leads where email = 'real@example.com'`))!.status).toBe('held');
+    await db.exec('reset role');
+    await db.query(`insert into public.leads (organization_id, profile_id, name, email, consent_statement)
+      select $1, $2, 'Bulk', 'more' || g || '@example.com', 'seed' from generate_series(1, 540) g`, [orgA, pubA]);
+    await as('anon');
+    await expect(submit('kai', 'late@example.com')).rejects.toThrow(/too many/);
+    await db.exec('reset role');
+    await db.exec(`delete from public.leads`);
+  });
+});
+
+describe('analytics', () => {
+  const record = (slug: string, kind: string, source = 'nfc') =>
+    db.query(`select public.record_event('test-server-key', $1, $2, $3)`, [slug, kind, source]);
+
+  test('visitors can count events on published cards only, and read nothing', async () => {
+    await as('anon');
+    await record('kai', 'view');
+    await record('kai', 'save_contact', 'qr');
+    await record('kai-draft', 'view'); // unpublished: silently not counted
+    await record('nobody', 'view');
+    await expect(record('kai', 'hack')).rejects.toThrow(/check constraint/);
+    await expect(record('kai', 'view', 'email')).rejects.toThrow(/check constraint/);
+    await expect(db.query(`select * from public.analytics_events`)).rejects.toThrow(/permission denied/);
+    await expect(db.query(`insert into public.analytics_events (organization_id, profile_id, kind, source) values ($1, $2, 'view', 'nfc')`, [orgA, pubA])).rejects.toThrow(/permission denied/);
+  });
+
+  test('every member of the organization reads its counts; other tenants see none', async () => {
+    await as('cal'); // analyst
+    const rows = (await db.query<{ slug: string; kind: string; n: number }>(
+      `select slug, kind, source, n::int from public.analytics_daily($1, now() - interval '1 day') order by kind`, [orgA])).rows;
+    expect(rows).toEqual([
+      expect.objectContaining({ slug: 'kai', kind: 'save_contact', source: 'qr', n: 1 }),
+      expect.objectContaining({ slug: 'kai', kind: 'view', source: 'nfc', n: 1 }),
+    ]);
+    await as('eve');
+    expect((await db.query(`select * from public.analytics_daily($1, now() - interval '1 day')`, [orgA])).rows).toHaveLength(0);
+    expect(await count(`select id from public.analytics_events`)).toBe(0);
+  });
+
+  test('members cannot rewrite or delete counts', async () => {
+    await as('ana');
+    await expect(db.query(`update public.analytics_events set kind = 'book'`)).rejects.toThrow(/permission denied/);
+    await expect(db.query(`delete from public.analytics_events`)).rejects.toThrow(/permission denied/);
+  });
+
+  test('stored events carry no visitor identifiers and only hour precision', async () => {
+    await db.exec('reset role');
+    const cols = (await db.query<{ column_name: string }>(
+      `select column_name from information_schema.columns where table_name = 'analytics_events' order by column_name`)).rows.map((r) => r.column_name);
+    expect(cols).toEqual(['hour', 'id', 'kind', 'organization_id', 'profile_id', 'source']);
+    expect(await count(`select id from public.analytics_events where hour <> date_trunc('hour', hour)`)).toBe(0);
   });
 });
 

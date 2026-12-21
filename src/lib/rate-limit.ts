@@ -14,3 +14,11 @@ export function allow(key: string, limit: number, windowMs: number, now = Date.n
   hits.set(key, [...recent, now]);
   return true;
 }
+
+/** The visitor's IP as the hosting platform saw it. Vercel sets these itself; a client can only add to x-forwarded-for. */
+export function clientIp(h: Headers): string {
+  return h.get('x-vercel-forwarded-for')?.split(',')[0]?.trim()
+    || h.get('x-real-ip')?.trim()
+    || h.get('x-forwarded-for')?.split(',')[0]?.trim()
+    || 'unknown';
+}

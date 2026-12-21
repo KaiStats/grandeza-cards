@@ -3,6 +3,7 @@ import { notFound } from 'next/navigation';
 import { Card } from '@/components/card/Card';
 import { fullName, PROFILES } from '@/config/profiles';
 import { loadProfile } from '@/lib/data';
+import { db, serverKey } from '@/lib/supabase';
 
 export async function generateStaticParams() {
   return PROFILES.map((p) => ({ slug: p.slug }));
@@ -23,5 +24,5 @@ export async function generateMetadata({ params }: PageProps<'/p/[slug]'>): Prom
 export default async function ProfilePage({ params }: PageProps<'/p/[slug]'>) {
   const profile = await loadProfile((await params).slug);
   if (!profile) notFound();
-  return <Card profile={profile} />;
+  return <Card profile={profile} live={db() !== null && serverKey() !== null} />;
 }

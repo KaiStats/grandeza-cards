@@ -5,5 +5,5 @@ import { qrResponse } from '@/lib/qr';
 export async function GET(req: Request, ctx: RouteContext<'/p/[slug]/qr'>) {
   const { slug } = await ctx.params;
   if (!(await loadProfile(slug))) return new Response('Not found', { status: 404 });
-  return qrResponse(req, `/p/${slug}`);
+  return qrResponse(req, `/p/${slug}?src=qr`);
 }

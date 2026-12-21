@@ -3,7 +3,7 @@
 import * as Sentry from '@sentry/nextjs';
 import { headers } from 'next/headers';
 import { safeNext, serverClient, siteOrigin } from '@/lib/auth';
-import { allow } from '@/lib/rate-limit';
+import { allow, clientIp } from '@/lib/rate-limit';
 
 export type LinkState = { sent?: boolean; error?: string };
 
@@ -14,7 +14,7 @@ export async function sendLink(_prev: LinkState, form: FormData): Promise<LinkSt
   if (!EMAIL.test(email) || email.length > 254) return { error: 'Enter a valid email address.' };
   const next = safeNext(form.get('next'));
   // Each link costs a send from the project's email quota: cap per address and per visitor.
-  const ip = (await headers()).get('x-forwarded-for')?.split(',')[0]?.trim() || 'unknown';
+  const ip = clientIp(await headers());
   if (!allow(`email:${email}`, 3, 10 * 60_000) || !allow(`ip:${ip}`, 10, 10 * 60_000)) {
     return { error: 'Too many sign-in emails. Wait a few minutes and try again.' };
   }

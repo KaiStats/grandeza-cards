@@ -8,6 +8,8 @@ export default function DashboardLayout({ children }: LayoutProps<'/dashboard'>)
         <span className="wordmark">Grandeza Cards</span>
         <nav aria-label="Dashboard">
           <Link href="/dashboard/studio">Studio</Link>
+          <Link href="/dashboard/analytics">Analytics</Link>
+          <Link href="/dashboard/leads">Leads</Link>
           <Link href="/dashboard/team">Team</Link>
         </nav>
         <form action="/auth/signout" method="post"><button className="text-btn">Sign out</button></form>

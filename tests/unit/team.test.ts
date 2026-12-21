@@ -37,3 +37,11 @@ test('sign-in emails are capped per key within the window', async () => {
   expect(allow('email:other@b.co', 3, 600_000, t + 10)).toBe(true);
   expect(allow('email:a@b.co', 3, 600_000, t + 600_002)).toBe(true); // window passed
 });
+
+test('client IP prefers the headers the platform sets', async () => {
+  const { clientIp } = await import('@/lib/rate-limit');
+  expect(clientIp(new Headers({ 'x-forwarded-for': '6.6.6.6, 1.1.1.1', 'x-vercel-forwarded-for': '1.1.1.1' }))).toBe('1.1.1.1');
+  expect(clientIp(new Headers({ 'x-real-ip': '2.2.2.2', 'x-forwarded-for': '6.6.6.6' }))).toBe('2.2.2.2');
+  expect(clientIp(new Headers({ 'x-forwarded-for': '3.3.3.3, 4.4.4.4' }))).toBe('3.3.3.3');
+  expect(clientIp(new Headers())).toBe('unknown');
+});

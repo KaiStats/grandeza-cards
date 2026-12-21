@@ -19,6 +19,15 @@ All timestamps are `timestamptz` (UTC). `organization_id` is immutable on profil
 - `get_published_profile(slug)` (anon) — one published profile; the table itself is not readable by visitors, so contact data can't be bulk-harvested. Replaces `src/config/profiles.ts`.
 - `resolve_card(token)` (anon) — returns `slug, card_status` for one token; cards cannot be listed. Replaces `src/config/cards.ts`.
 
+## Leads (migrations `20261223000000_leads`, `20261223010000_server_gate`)
+- `leads` — name, email and/or phone, company, message, source (`nfc`/`qr`/`link`), the consent sentence and time, status (`new`, `held`, `contacted`, `qualified`, `closed`). Only `status` changes after insert.
+- `submit_lead(server_key, slug, …)` — published cards only; same person + same message within 10 min is one lead; held past 60/hour per organization, refused past 600.
+- `private.server_keys` — SHA-256 of the app server's key; not reachable through the API.
+
+## Analytics (migration `20261224000000_analytics`)
+- `analytics_events` — organization, card, kind, source and the hour. Nothing that identifies a visitor.
+- `record_event(server_key, slug, kind, source)` — published cards only, at most 5,000 per card per hour. `analytics_daily(org, since)` — daily counts under the caller's RLS.
+
 ## Studio drafts (migration `20261222000000_studio_drafts`)
 - `digital_profiles.draft` — `{ theme, content }` saved by Studio and not public until published. `draft` and `content` are each capped at 64 KB (`octet_length` of the JSON text).
 
