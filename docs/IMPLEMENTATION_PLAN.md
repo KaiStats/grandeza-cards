@@ -46,7 +46,7 @@ Every feature lives **inside the card** (`/p/<slug>`). It is managed from the da
 | 6 | Multilingual greetings | High | 🟡 EN/ES interface done. A pre-recorded greeting of about 10 s, played only when the visitor taps, is separate from real-time lip-sync (which is far costlier) | Phase 5 |
 | 7 | Instant appointment booking | High | 🟡 Book opens grandeza.io (Maya). Booking inside the card through Google Calendar, without double-booking on retries | Phase 4 |
 | 8 | Two-way contact exchange | High | ✅ Built 2026-12-21: “Share your details” on the card (name, email or phone, optional company and message, explicit consent the database words itself). Lands in `/dashboard/leads` with status, erase and CSV export. Writes only through our server (server key); floods are held, not refused. Turnstile still to add | Phase 2 |
-| 9 | Smart lead qualification | High | ❌ Rules first, then scoring from concierge conversations | Phase 4 |
+| 9 | Smart lead qualification | High | 🟡 Rules built 2026-12-21: each lead gets Hot/Warm/Cold with the reasons shown (met in person, full details, company, a real message, asks about a listed service, timing or price words in EN/ES). Inbox sorts hottest first; CSV includes it. Concierge-conversation scoring comes with #3 | Phase 4 |
 | 10 | Live business information | High | ✅ Services with optional prices, weekly hours with an open-now label in the business's time zone, all edited in Card Studio | Phase 2 |
 | 11 | Digital portfolio | High | ❌ Media table and storage, with files kept in each organization's own folder | Phase 2 |
 | 12 | CRM integration | High | 🟡 Lead inbox and CSV export done. Webhook adapter to HubSpot next | Phase 4 |

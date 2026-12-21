@@ -476,3 +476,7 @@ body { font-family: var(--font-sans), ui-sans-serif, system-ui, sans-serif; -web
 .promo p { font-size: 14px; line-height: 1.5; color: var(--gz-muted); text-wrap: pretty; }
 .promo .promo-ends { font-size: 12px; }
 .promo .btn { margin-top: 6px; }
+
+.temp { display: inline-block; margin-right: 8px; padding: 2px 8px; border: 1px solid var(--gz-line); border-radius: 999px; font-size: 12px; color: var(--gz-muted); }
+.temp-hot { border-color: var(--gz-accent); color: var(--gz-text); }
+.temp-warm { color: var(--gz-text); }
