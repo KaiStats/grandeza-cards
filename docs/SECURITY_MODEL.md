@@ -29,6 +29,13 @@ A separate security-reviewer pass found 0 critical, 1 high (anon bulk read of pu
 
 Supabase advisors on the live project (2026-12-18): trigger functions were callable as `/rpc` endpoints and three foreign keys lacked indexes; both fixed in `20261218010000_advisor_fixes.sql` and tested. The remaining warnings are the three RPCs that are public on purpose: `get_published_profile`, `resolve_card` (anon) and `create_organization` (signed-in).
 
+## Team management (2026-12-21)
+- Sign-in is an emailed one-time link (Supabase Auth, PKCE). Sessions live in cookies refreshed by `src/proxy.ts`; `currentUser()` verifies the JWT with `getClaims()`. Team pages are `private, no-store`; sign-out revokes the session at Supabase, clears the cookie and sends `Clear-Site-Data: "cache"`, and refuses cross-origin posts.
+- Joining a team only happens through `accept_invitation()`: nobody, not even an owner, inserts memberships directly. A link works once, for 7 days, for the invited address once confirmed, and only while its inviter still holds a role that may grant it. Only the link's SHA-256 is stored.
+- Sign-in emails are capped at 3 per address and 10 per visitor IP per 10 minutes (per server instance). Post-sign-in redirects accept same-site paths only. Links use `NEXT_PUBLIC_APP_URL`, which production must set.
+- An independent review found 0 critical, 0 high, 3 medium (removed admin re-entering through their own link, direct member inserts, no sign-in email limit) and 3 low (sign-out failure ignored, admin overwriting an owner invitation, links built from the request Origin). All are fixed and the database ones are tested (`tests/db/tenancy.test.ts`; removing `20261221010000_team_hardening.sql` fails 5 tests).
+- Still open: a CAPTCHA on sign-in (Turnstile key needed), a shared rate-limit store, and custom SMTP so sign-in email reaches any address.
+
 ## Rendering stored profiles (`src/lib/profile-schema.ts`, `tests/unit/profile-schema.test.ts`)
 Profile `content` is written by tenants, so the app treats it as hostile. Every row is rebuilt field by field before rendering, and any invalid field rejects the whole profile (the page answers 404 and the reason is logged):
 - Links must start with `https://`, parse as a URL, carry no credentials and be at most 2048 characters, so `javascript:` and `data:` are rejected.

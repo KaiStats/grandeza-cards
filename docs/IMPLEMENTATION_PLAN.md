@@ -57,7 +57,7 @@ Every feature lives **inside the card** (`/p/<slug>`). It is managed from the da
 | 17 | Apple/Google Wallet | Medium | ❌ Apple needs a Developer account and a pass-signing certificate; Google needs an issuer account | Phase 5 |
 | 18 | Dynamic promotions | Medium | ❌ A promotion field with start and end dates, changed in Studio, with no card reprint | Phase 4 |
 | 19 | AI follow-up | Medium | ❌ Only to visitors who consented, sent through Resend (grandeza.io is verified) | Phase 4 |
-| 20 | Team management | High | 🟡 Organizations, 7 roles, memberships and RLS are built and tested. Invitations and the dashboard interface are still to do | Phase 2 |
+| 20 | Team management | High | ✅ Built 2026-12-21: email-link sign-in (Supabase Auth), `/dashboard/team` (members, roles, remove/leave, pending invitations), invitation links accepted at `/invite/<token>` by the invited, confirmed address. Invitations are copied and sent by the owner; no email service yet. Not yet tried signed in end to end | Phase 2 · needs Kai's sign-in |
 
 ## Quality standards (acceptance criteria for every phase)
 

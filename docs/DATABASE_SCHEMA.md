@@ -19,6 +19,12 @@ All timestamps are `timestamptz` (UTC). `organization_id` is immutable on profil
 - `get_published_profile(slug)` (anon) — one published profile; the table itself is not readable by visitors, so contact data can't be bulk-harvested. Replaces `src/config/profiles.ts`.
 - `resolve_card(token)` (anon) — returns `slug, card_status` for one token; cards cannot be listed. Replaces `src/config/cards.ts`.
 
+## Team invitations (migration `20261221000000_team_invitations`)
+- `organization_invitations` — email, role, SHA-256 of the link token (the token itself is never stored), 7-day expiry, one open invitation per (organization, email). Owners/admins read and revoke; nobody inserts or updates directly.
+- `create_invitation(org, email, role)` — owner, or admin for non-owner roles; 20 per hour and 50 open per organization; refuses existing members; returns the token once.
+- `accept_invitation(token)` — signed-in, non-anonymous caller whose confirmed email matches; single use; an existing member keeps their role.
+- `team_members(org)` — members with email addresses, for members of that organization only.
+
 ## Next migrations (in order, each with RLS + tests)
 1. `media_assets`, `avatar_assets`, `generation_jobs` (+ storage bucket policies by org path prefix)
 2. `subscriptions`, `subscription_entitlements`, `usage_records`, `usage_limits`, `webhook_events` (Stripe, idempotent)

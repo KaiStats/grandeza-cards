@@ -12,7 +12,7 @@ const db = new PGlite();
 const SUPABASE_SHIM = `
   create role anon nologin; create role authenticated nologin;
   create schema auth;
-  create table auth.users (id uuid primary key);
+  create table auth.users (id uuid primary key, email text, email_confirmed_at timestamptz);
   create function auth.jwt() returns jsonb language sql stable as
     $$ select coalesce(nullif(current_setting('request.jwt.claims', true), ''), '{}')::jsonb $$;
   create function auth.uid() returns uuid language sql stable as
@@ -30,6 +30,8 @@ const U = {
   cal: '00000000-0000-4000-8000-00000000000c', // analyst, org A
   eve: '00000000-0000-4000-8000-00000000000e', // owner, org B (the other tenant)
   ghost: '00000000-0000-4000-8000-0000000000f0', // Supabase anonymous sign-in
+  dan: '00000000-0000-4000-8000-00000000000d', // not on any team yet
+  fay: '00000000-0000-4000-8000-0000000000fa', // signed up, email not confirmed
 };
 
 async function as(who: keyof typeof U | 'anon') {
@@ -51,11 +53,13 @@ let draftB = '';
 beforeAll(async () => {
   await db.exec(SUPABASE_SHIM);
   for (const f of readdirSync(MIGRATIONS).sort()) await db.exec(readFileSync(path.join(MIGRATIONS, f), 'utf8'));
-  await db.exec(`insert into auth.users (id) values ${Object.values(U).map((id) => `('${id}')`).join(',')}`);
+  await db.exec(`insert into auth.users (id, email, email_confirmed_at) values ${Object.entries(U).map(([n, id]) => `('${id}', '${n}@example.com', ${n === 'fay' ? 'null' : 'now()'})`).join(',')}`);
 
   await as('ana');
   orgA = (await one<{ id: string }>(`select public.create_organization('Grandeza', 'grandeza') as id`))!.id;
+  await db.exec('reset role'); // seeding: people join only through invitations
   await db.query(`insert into public.organization_memberships values ($1, $2, 'designer'), ($1, $3, 'analyst')`, [orgA, U.ben, U.cal]);
+  await as('ana');
   draftA = (await one<{ id: string }>(`insert into public.digital_profiles (organization_id, slug) values ($1, 'kai-draft') returning id`, [orgA]))!.id;
   pubA = (await one<{ id: string }>(`insert into public.digital_profiles (organization_id, slug, status, content) values ($1, 'kai', 'published', '{"name":"Kai"}') returning id`, [orgA]))!.id;
   await db.query(`insert into public.physical_cards (organization_id, profile_id, token) values ($1, $2, 'G6CapDnB51CeNkeU')`, [orgA, pubA]);
@@ -86,7 +90,7 @@ describe('tenant isolation', () => {
   test('another tenant cannot insert into our organization or add themselves to it', async () => {
     await as('eve');
     await expect(db.query(`insert into public.digital_profiles (organization_id, slug) values ($1, 'hijack')`, [orgA])).rejects.toThrow(/row-level security/);
-    await expect(db.query(`insert into public.organization_memberships values ($1, $2, 'owner')`, [orgA, U.eve])).rejects.toThrow(/row-level security/);
+    await expect(db.query(`insert into public.organization_memberships values ($1, $2, 'owner')`, [orgA, U.eve])).rejects.toThrow(/permission denied/);
   });
 
   test('a card cannot point at another organization\u2019s profile, even by its own owner', async () => {
@@ -195,6 +199,134 @@ describe('roles inside an organization', () => {
     await as('ana');
     await expect(db.query(`update public.organization_memberships set role = 'admin' where user_id = $1`, [U.ana])).rejects.toThrow(/at least one owner/);
     await expect(db.query(`delete from public.organization_memberships where user_id = $1`, [U.ana])).rejects.toThrow(/at least one owner/);
+  });
+});
+
+describe('team invitations', () => {
+  const invite = async (email: string, role = 'designer') =>
+    (await one<{ t: string }>(`select public.create_invitation($1, $2, $3::public.org_role) as t`, [orgA, email, role]))!.t;
+  const accept = (token: string) => db.query(`select public.accept_invitation($1) as org`, [token]);
+
+  test('an owner invites by email and only the hash of the link is stored', async () => {
+    await as('ana');
+    const token = await invite(' Dan@Example.com ');
+    expect(token).toMatch(/^[0-9a-f]{64}$/);
+    const row = await one<{ email: string; hash: string }>(`select email, encode(token_hash, 'hex') as hash from public.organization_invitations where organization_id = $1`, [orgA]);
+    expect(row!.email).toBe('dan@example.com');
+    expect(row!.hash).not.toContain(token);
+  });
+
+  test('designers, analysts, other tenants and visitors cannot invite or see invitations', async () => {
+    for (const who of ['ben', 'cal', 'eve'] as const) {
+      await as(who);
+      await expect(invite('x@example.com')).rejects.toThrow(/not allowed/);
+      expect(await count(`select id from public.organization_invitations`)).toBe(0);
+    }
+    await as('anon');
+    await expect(invite('x@example.com')).rejects.toThrow(/permission denied/);
+  });
+
+  test('nobody can write invitations directly', async () => {
+    await as('ana');
+    await expect(db.query(`insert into public.organization_invitations (organization_id, email, role, token_hash) values ($1, 'z@example.com', 'owner', '\\x00')`, [orgA])).rejects.toThrow(/permission denied/);
+    await expect(db.query(`update public.organization_invitations set role = 'owner'`)).rejects.toThrow(/permission denied/);
+  });
+
+  test('an admin cannot invite an owner', async () => {
+    await db.exec('reset role');
+    await db.query(`update public.organization_memberships set role = 'admin' where user_id = $1`, [U.ben]);
+    await as('ben');
+    await expect(invite('boss@example.com', 'owner')).rejects.toThrow(/not allowed/);
+    await db.exec('reset role');
+    await db.query(`update public.organization_memberships set role = 'designer' where user_id = $1`, [U.ben]);
+  });
+
+  test('the link only works for the invited, confirmed address, once', async () => {
+    await as('ana');
+    const token = await invite('dan@example.com', 'sales');
+    await as('eve');
+    await expect(accept(token)).rejects.toThrow(/different email/);
+    await as('ghost');
+    await expect(accept(token)).rejects.toThrow(/sign in/);
+    await as('dan');
+    await expect(accept('0'.repeat(64))).rejects.toThrow(/invalid or has expired/);
+    expect((await one<{ org: string }>(`select public.accept_invitation($1) as org`, [token]))!.org).toBe(orgA);
+    expect((await one<{ role: string }>(`select role from public.organization_memberships where user_id = $1`, [U.dan]))!.role).toBe('sales');
+    await expect(accept(token)).rejects.toThrow(/invalid or has expired/);
+  });
+
+  test('an unconfirmed email cannot accept', async () => {
+    await as('ana');
+    const token = await invite('fay@example.com');
+    await as('fay');
+    await expect(accept(token)).rejects.toThrow(/different email/);
+  });
+
+  test('an expired link does not work', async () => {
+    await as('ana');
+    const token = await invite('late@example.com');
+    await db.exec('reset role');
+    await db.query(`update public.organization_invitations set expires_at = now() - interval '1 second' where email = 'late@example.com'`);
+    await as('ana');
+    await expect(accept(token)).rejects.toThrow(/invalid or has expired/);
+  });
+
+  test('even an owner cannot add someone without their acceptance', async () => {
+    await as('ana');
+    await expect(db.query(`insert into public.organization_memberships values ($1, $2, 'designer')`, [orgA, U.dan])).rejects.toThrow(/permission denied/);
+  });
+
+  test('a removed admin cannot get back in with a link they created', async () => {
+    await db.exec('reset role');
+    await db.query(`update public.organization_memberships set role = 'admin' where user_id = $1`, [U.ben]);
+    await as('ben');
+    const token = await invite('fay2@example.com', 'admin');
+    await db.exec('reset role');
+    await db.query(`update auth.users set email = 'fay2@example.com', email_confirmed_at = now() where id = $1`, [U.fay]);
+    await db.query(`delete from public.organization_memberships where user_id = $1`, [U.ben]);
+    await as('fay');
+    await expect(accept(token)).rejects.toThrow(/invalid or has expired/);
+    await db.exec('reset role');
+    await db.query(`insert into public.organization_memberships values ($1, $2, 'designer')`, [orgA, U.ben]);
+    await db.query(`update auth.users set email = 'fay@example.com', email_confirmed_at = null where id = $1`, [U.fay]);
+    await db.query(`delete from public.organization_invitations where email = 'fay2@example.com'`);
+  });
+
+  test('an admin cannot overwrite a pending owner invitation', async () => {
+    await as('ana');
+    await invite('heir@example.com', 'owner');
+    await db.exec('reset role');
+    await db.query(`update public.organization_memberships set role = 'admin' where user_id = $1`, [U.ben]);
+    await as('ben');
+    await expect(invite('heir@example.com', 'designer')).rejects.toThrow(/not allowed to replace/);
+    await db.exec('reset role');
+    expect((await one<{ role: string }>(`select role from public.organization_invitations where email = 'heir@example.com'`))!.role).toBe('owner');
+    await db.query(`update public.organization_memberships set role = 'designer' where user_id = $1`, [U.ben]);
+  });
+
+  test('existing members cannot be invited again', async () => {
+    await as('ana');
+    await expect(invite('cal@example.com')).rejects.toThrow(/already on the team/);
+  });
+
+  test('members see teammates with emails; other tenants see nothing', async () => {
+    await as('cal');
+    const team = (await db.query<{ email: string }>(`select email from public.team_members($1)`, [orgA])).rows.map((r) => r.email);
+    expect(team).toEqual(expect.arrayContaining(['ana@example.com', 'ben@example.com', 'cal@example.com', 'dan@example.com']));
+    await as('eve');
+    expect(await count(`select * from public.team_members($1)`, [orgA])).toBe(0);
+    await as('anon');
+    await expect(db.query(`select * from public.team_members($1)`, [orgA])).rejects.toThrow(/permission denied/);
+  });
+
+  test('an owner revokes an invitation and it is audited', async () => {
+    await as('ana');
+    await invite('gone@example.com');
+    expect((await db.query(`delete from public.organization_invitations where email = 'gone@example.com'`)).affectedRows).toBe(1);
+    expect(await count(`select id from public.audit_logs where target_table = 'organization_invitations' and action = 'delete'`)).toBeGreaterThan(0);
+    await db.exec('reset role');
+    await db.query(`delete from public.organization_memberships where user_id = $1`, [U.dan]); // keep later counts as before
+    await db.query(`delete from public.organization_invitations`);
   });
 });
 
