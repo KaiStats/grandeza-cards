@@ -2,8 +2,10 @@
 
 import * as Sentry from '@sentry/nextjs';
 import { headers } from 'next/headers';
+import { after } from 'next/server';
 import { isSlug } from '@/lib/profile-schema';
 import { leadSource, readLead, type LeadError } from '@/lib/lead';
+import { deliverLead } from '@/lib/lead-webhook';
 import { allow, clientIp } from '@/lib/rate-limit';
 import { call, db, RpcError } from '@/lib/supabase';
 
@@ -21,12 +23,14 @@ export async function shareDetails(_prev: ShareState, form: FormData): Promise<S
   const ip = clientIp(await headers());
   if (!allow(`lead:${ip}`, 5, TEN_MINUTES)) return { error: 'busy' };
   const { lead } = read;
+  const source = leadSource(form.get('src'));
+  const lang = form.get('lang') === 'es' ? 'es' : 'en';
   try {
-    await call(d, 'submit_lead', {
+    const id = await call(d, 'submit_lead', {
       profile_slug: slug, lead_name: lead.name, lead_email: lead.email, lead_phone: lead.phone,
-      lead_company: lead.company, lead_message: lead.message,
-      lead_source: leadSource(form.get('src')), lang: form.get('lang') === 'es' ? 'es' : 'en',
+      lead_company: lead.company, lead_message: lead.message, lead_source: source, lang,
     });
+    if (typeof id === 'string') after(() => deliverLead(d, slug, id, lead, source, lang)); // duplicates return null: sent once
     return { sent: true };
   } catch (err) {
     if (err instanceof RpcError && err.code === '54000') return { error: 'busy' };

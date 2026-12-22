@@ -36,7 +36,10 @@ export class RpcError extends Error {
 /** The key that proves a write comes from this server, not from someone holding the public key. */
 export const serverKey = () => process.env.CARD_SERVER_KEY || null;
 
-export async function call(d: Db, fn: 'submit_lead' | 'record_event', args: Record<string, string | null>): Promise<void> {
+type ServerRpc = 'submit_lead' | 'record_event' | 'webhook_target' | 'webhook_result';
+
+/** A server-key RPC. Returns the parsed JSON body (null when the function returns nothing). */
+export async function call(d: Db, fn: ServerRpc, args: Record<string, string | number | null>): Promise<unknown> {
   const key = serverKey();
   if (!key) throw new Error('CARD_SERVER_KEY is not set');
   const res = await fetch(`${d.url}/rest/v1/rpc/${fn}`, {
@@ -45,7 +48,10 @@ export async function call(d: Db, fn: 'submit_lead' | 'record_event', args: Reco
     body: JSON.stringify({ server_key: key, ...args }),
     signal: AbortSignal.timeout(5000),
   });
-  if (res.ok) return;
+  if (res.ok) {
+    const text = await res.text();
+    return text ? (JSON.parse(text) as unknown) : null;
+  }
   const body: unknown = await res.json().catch(() => null);
   const code = body && typeof body === 'object' && 'code' in body ? String(body.code) : '';
   throw new RpcError(fn, res.status, code);

@@ -494,6 +494,52 @@ describe('analytics', () => {
   });
 });
 
+describe('lead webhooks', () => {
+  test('owners and admins manage their webhook; others and other tenants cannot see it', async () => {
+    await as('ana');
+    const w = (await one<{ secret: string }>(`insert into public.webhooks (organization_id, url) values ($1, 'https://hooks.example.com/lead') returning secret`, [orgA]))!;
+    expect(w.secret).toMatch(/^whsec_[0-9a-f]{64}$/);
+    for (const who of ['ben', 'cal', 'eve'] as const) {
+      await as(who);
+      expect(await count(`select organization_id from public.webhooks`)).toBe(0);
+      expect((await db.query(`update public.webhooks set url = 'https://evil.example.com'`)).affectedRows).toBe(0);
+    }
+    await as('eve');
+    await expect(db.query(`insert into public.webhooks (organization_id, url) values ($1, 'https://evil.example.com')`, [orgA])).rejects.toThrow(/row-level security/);
+  });
+
+  test('the app server finds the target for a lead; the public key alone cannot', async () => {
+    await as('anon');
+    const id = (await one<{ id: string }>(`select public.submit_lead('test-server-key', 'kai', 'Hook Lead', 'hooklead@example.com', null, null, null, 'nfc', 'en') as id`))!.id;
+    const [target] = (await db.query<{ url: string; consent_statement: string; status: string }>(`select * from public.webhook_target('test-server-key', $1)`, [id])).rows;
+    expect(target).toMatchObject({ url: 'https://hooks.example.com/lead', status: 'new' });
+    expect(target.consent_statement).toMatch(/^I agree that/);
+    expect((await db.query(`select * from public.webhook_target('test-server-key', gen_random_uuid())`)).rows).toHaveLength(0);
+    await expect(db.query(`select * from public.webhook_target('guess', $1)`, [id])).rejects.toThrow(/not allowed/);
+    await expect(db.query(`select public.webhook_result('guess', $1, 200, null)`, [id])).rejects.toThrow(/not allowed/);
+    await db.query(`select public.webhook_result('test-server-key', $1, 503, 'upstream down')`, [id]);
+    await as('ana');
+    expect(await one(`select last_status, last_error from public.webhooks`)).toEqual({ last_status: 503, last_error: 'upstream down' });
+  });
+
+  test('only https URLs, and the secret has a fixed shape', async () => {
+    await as('ana');
+    await expect(db.query(`update public.webhooks set url = 'http://hooks.example.com' where organization_id = $1`, [orgA])).rejects.toThrow(/check constraint/);
+    await expect(db.query(`update public.webhooks set url = 'https://user@hooks.example.com' where organization_id = $1`, [orgA])).rejects.toThrow(/check constraint/);
+    await expect(db.query(`update public.webhooks set secret = 'weak' where organization_id = $1`, [orgA])).rejects.toThrow(/check constraint/);
+    await expect(db.query(`update public.webhooks set last_status = 200 where organization_id = $1`, [orgA])).rejects.toThrow(/permission denied/);
+  });
+
+  test('submit_lead returns the new id once, and nothing for a duplicate', async () => {
+    await as('anon');
+    const args = `'test-server-key', 'kai', 'Hook Test', 'hook@example.com', null, null, null, 'nfc', 'en'`;
+    expect((await one<{ id: string | null }>(`select public.submit_lead(${args}) as id`))!.id).toMatch(/^[0-9a-f-]{36}$/);
+    expect((await one<{ id: string | null }>(`select public.submit_lead(${args}) as id`))!.id).toBeNull();
+    await db.exec('reset role');
+    await db.exec(`delete from public.leads; delete from public.webhooks`);
+  });
+});
+
 describe('cards, consent and audit', () => {
   test('new cards get a server-generated high-entropy token', async () => {
     await as('ana');

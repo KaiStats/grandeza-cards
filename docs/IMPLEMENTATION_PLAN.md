@@ -49,7 +49,7 @@ Every feature lives **inside the card** (`/p/<slug>`). It is managed from the da
 | 9 | Smart lead qualification | High | 🟡 Rules built 2026-12-21: each lead gets Hot/Warm/Cold with the reasons shown (met in person, full details, company, a real message, asks about a listed service, timing or price words in EN/ES). Inbox sorts hottest first; CSV includes it. Concierge-conversation scoring comes with #3 | Phase 4 |
 | 10 | Live business information | High | ✅ Services with optional prices, weekly hours with an open-now label in the business's time zone, all edited in Card Studio | Phase 2 |
 | 11 | Digital portfolio | High | ❌ Media table and storage, with files kept in each organization's own folder | Phase 2 |
-| 12 | CRM integration | High | 🟡 Lead inbox and CSV export done. Webhook adapter to HubSpot next | Phase 4 |
+| 12 | CRM integration | High | 🟡 Lead inbox, CSV export and a signed lead webhook (HubSpot workflows, Make, Zapier) in `/dashboard/settings`. Forwarding starts once Kai approves migration `20261226010000` (replaces `submit_lead`) | Phase 4 |
 | 13 | Analytics dashboard | High | ✅ Built 2026-12-21: opens split by NFC tap, QR scan and link, plus saves, calls, texts, emails, website, booking, socials, copied links and leads. Cookieless, no IP or visitor id, hour precision, Global Privacy Control respected. `/dashboard/analytics` for every member | Phase 4 |
 | 14 | 3D product showcase | Medium | ❌ Needs GLB product models; loaded only when the visitor opens it | Phase 6 |
 | 15 | AR placement | Medium | ❌ iOS Quick Look and Android Scene Viewer, supported assets only | Phase 6 |

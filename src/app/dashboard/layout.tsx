@@ -11,6 +11,7 @@ export default function DashboardLayout({ children }: LayoutProps<'/dashboard'>)
           <Link href="/dashboard/analytics">Analytics</Link>
           <Link href="/dashboard/leads">Leads</Link>
           <Link href="/dashboard/team">Team</Link>
+          <Link href="/dashboard/settings">Settings</Link>
         </nav>
         <form action="/auth/signout" method="post"><button className="text-btn">Sign out</button></form>
       </header>

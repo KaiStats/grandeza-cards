@@ -49,6 +49,12 @@ Supabase advisors on the live project (2026-12-18): trigger functions were calla
 - Analytics stores kind, source and the hour only: no IP, user agent, cookie or visitor id. The beacon endpoint refuses other origins.
 - An independent review found 0 critical, 1 high (anyone with the public key could fill an organization's hourly cap and lock real leads out), 3 medium (consent evidence without a server gate, CSV mangling phones, spoofable IP header) and 3 low (bidi marks through the direct RPC, a second message dropped as a duplicate, a racy cap). All fixed and tested. Still open: Turnstile on the form, and a shared rate-limit store.
 
+## Lead webhooks (2026-12-21)
+- Owners and admins set one https URL per organization (port 443, no credentials). Each new lead is POSTed once after the visitor's response, signed `Grandeza-Signature: t=…,v1=HMAC-SHA256(secret, "t.body")`, with the consent exactly as stored. Redirects are reported, never followed; the response body is discarded; 5 s budget.
+- The URL is tenant-chosen, so the connection resolves the host itself and refuses unless every address is globally routable (Node `BlockList`, IPv4-mapped IPv6 in any spelling, NAT64, 6to4). Checking at connect time closes DNS rebinding. "Send a test" is limited to 5 a minute per organization.
+- An independent review found 1 high (a hex IPv4-mapped address bypassed the guard), 3 medium (DNS rebinding, a single delivery attempt, an unlimited test button) and 3 low (delivery keyed by slug, consent hard-coded, receiver guidance). All fixed except retries: a failed delivery is recorded on the webhook (last status) but not retried yet.
+- Forwarding goes live when migration `20261226010000_submit_lead_returns_id` is applied (it replaces functions, so it waits for Kai's approval).
+
 ## Rendering stored profiles (`src/lib/profile-schema.ts`, `tests/unit/profile-schema.test.ts`)
 Profile `content` is written by tenants, so the app treats it as hostile. Every row is rebuilt field by field before rendering, and any invalid field rejects the whole profile (the page answers 404 and the reason is logged):
 - Links must start with `https://`, parse as a URL, carry no credentials and be at most 2048 characters, so `javascript:` and `data:` are rejected.
